@@ -28,6 +28,28 @@ node scripts/migrateCategoryMetadata.mjs
 
 The script uses `MONGODB_URI` from `.env.local`, updates existing category documents in place, and is safe to rerun. It preserves category IDs, product assignments, and trash state.
 
+### Dynamic category hierarchy migration
+
+The hierarchy migration defaults to a dry run and requires a separate snapshot of all category documents, product-category assignments, and category indexes. Create a new, non-overwriting snapshot first:
+
+```bash
+node scripts/backupCategoryData.mjs --output=<absolute-path-to-backup.ejson>
+```
+
+Review the dry-run proposal against that snapshot:
+
+```bash
+node scripts/migrateDynamicCategoryHierarchy.mjs --backup=<absolute-path-to-backup.ejson>
+```
+
+Only after verifying the proposed parent links and archive list, apply it explicitly:
+
+```bash
+node scripts/migrateDynamicCategoryHierarchy.mjs --apply --backup=<absolute-path-to-backup.ejson>
+```
+
+The migration refuses to continue if category data or product assignments differ from the supplied backup, the expected source categories are missing, or MongoDB transactions are unavailable. It preserves existing category IDs and product assignments, archives selected categories through `deletedAt` rather than permanently deleting them, and updates the category-name index for sibling-scoped names. This is a one-time migration for the current seed data; future category management is handled dynamically through the Admin Panel and MongoDB.
+
 ### Newsletter email delivery
 
 The newsletter stores consented subscribers in MongoDB even when email delivery has not been configured. Welcome emails are sent through Resend; without the settings below, the form will clearly report that the subscription was saved but the welcome email was not sent.
