@@ -26,6 +26,8 @@ export async function GET(request) {
         const globalFilter = searchParams.get('globalFilter') || "" 
         const sorting = JSON.parse(searchParams.get('sorting') || "[]" )
         const deleteType = searchParams.get('deleteType') 
+        const rootOnly = searchParams.get('rootOnly') === 'true'
+        const childOnly = searchParams.get('childOnly') === 'true'
 
         // Build match query
         let matchQuery = { deletedAt: null }
@@ -34,6 +36,8 @@ export async function GET(request) {
         }else if (deleteType === 'PD') {
             matchQuery = {deletedAt: { $ne: null} }
         }
+        if (rootOnly) matchQuery.parentCategory = null
+        if (childOnly) matchQuery.parentCategory = { $ne: null }
 
         // Global search
         if (globalFilter){
@@ -52,7 +56,9 @@ export async function GET(request) {
                 if (filter.value === 'true' || filter.value === 'false') {
                     matchQuery.isVisible = filter.value === 'true'
                 }
-            } else if (['name', 'slug', 'department'].includes(filter.id)) {
+            } else if (filter.id === 'status') {
+                if (['draft', 'published'].includes(filter.value)) matchQuery.status = filter.value
+            } else if (['name', 'slug'].includes(filter.id)) {
                 matchQuery[filter.id] = {$regex: filter.value, $options: 'i'}
             }
         });
@@ -60,7 +66,7 @@ export async function GET(request) {
         // sorting 
         let sortQuery = {}
         sorting.forEach(sort => {
-            if (['name', 'slug', 'department', 'sortOrder', 'isVisible', 'createdAt', 'updatedAt'].includes(sort.id)) {
+            if (['name', 'slug', 'status', 'sortOrder', 'isVisible', 'createdAt', 'updatedAt'].includes(sort.id)) {
                 sortQuery[sort.id] = sort.desc ? -1 : 1
             }
         });
@@ -84,10 +90,11 @@ export async function GET(request) {
                     _id: 1,
                     name: 1,
                     slug: 1,
-                    department: 1,
                     parentCategory: 1,
                     image: { $arrayElemAt: ['$categoryImage', 0] },
                     isVisible: { $ifNull: ['$isVisible', true] },
+                    showInNavigation: { $ifNull: ['$showInNavigation', true] },
+                    status: { $ifNull: ['$status', 'published'] },
                     sortOrder: { $ifNull: ['$sortOrder', 0] },
                     createdAt: 1,
                     updatedAt: 1,

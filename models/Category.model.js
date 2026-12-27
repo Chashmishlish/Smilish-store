@@ -4,7 +4,7 @@ const categorySchema = new mongoose.Schema({
     name:{
         type: String,
         required: true,
-        unique: true,
+        trim: true,
     },
     slug:{
         type: String,
@@ -15,8 +15,6 @@ const categorySchema = new mongoose.Schema({
     },
     department: {
         type: String,
-        enum: ['men', 'women', 'unisex'],
-        default: 'unisex',
         index: true,
     },
     parentCategory: {
@@ -35,6 +33,17 @@ const categorySchema = new mongoose.Schema({
         default: true,
         index: true,
     },
+    showInNavigation: {
+        type: Boolean,
+        default: true,
+        index: true,
+    },
+    status: {
+        type: String,
+        enum: ['draft', 'published'],
+        default: 'published',
+        index: true,
+    },
     sortOrder: {
         type: Number,
         default: 0,
@@ -49,6 +58,14 @@ const categorySchema = new mongoose.Schema({
 }, { timestamps: true })
 
 categorySchema.index({ parentCategory: 1, deletedAt: 1, isVisible: 1, sortOrder: 1 })
+categorySchema.index(
+    { parentCategory: 1, name: 1 },
+    {
+        unique: true,
+        name: 'unique_active_category_name_per_parent',
+        partialFilterExpression: { deletedAt: null },
+    }
+)
 
 const CategoryModel = mongoose.models.Category || mongoose.model('Category', categorySchema, 'categories')
 export default CategoryModel

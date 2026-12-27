@@ -17,10 +17,11 @@ export async function PUT(request) {
     await connectDB()
     const payload = await request.json()
     const schema = zSchema.pick({ _id: true, name: true, slug: true }).extend({
-      department: z.enum(['men', 'women', 'unisex']).default('unisex'),
       parentCategory: z.string().regex(/^[a-f\d]{24}$/i).nullable().optional(),
       image: z.string().regex(/^[a-f\d]{24}$/i).nullable().optional(),
       isVisible: z.boolean().optional(),
+      showInNavigation: z.boolean().optional(),
+      status: z.enum(['draft', 'published']).optional(),
       sortOrder: z.number().int().min(0).optional(),
     })
 
@@ -29,23 +30,34 @@ export async function PUT(request) {
       return response(false, 400, 'Invalid or missing field.', validate.error)
     }
 
-    const { _id, name, slug, department, parentCategory, image, isVisible, sortOrder } = validate.data
+    const { _id, name, slug, parentCategory, image, isVisible, showInNavigation, status, sortOrder } = validate.data
 
     const getCategory = await CategoryModel.findOne({ deletedAt: null, _id })
     if(!getCategory) {
       return response(false, 404, 'Data not found.')
     }
-    let selectedDepartment = department
-    let parentId = null
-    if (parentCategory) {
-      if (parentCategory === _id) return response(false, 400, 'A category cannot be its own parent.')
-      const hasChildren = await CategoryModel.exists({ parentCategory: _id })
-      if (hasChildren) return response(false, 400, "Move this category's subcategories first.")
-      const parent = await CategoryModel.findOne({ _id: parentCategory, deletedAt: null })
-      if (!parent) return response(false, 400, 'Parent category was not found.')
-      if (parent.parentCategory) return response(false, 400, 'Choose a top-level category as the parent.')
-      parentId = parent._id
-      selectedDepartment = parent.department
+    let parentId = parentCategory === undefined
+      ? getCategory.parentCategory
+      : parentCategory || null
+    if (parentId) {
+      let ancestorId = parentId
+      const visited = new Set()
+      while (ancestorId) {
+        const ancestorKey = String(ancestorId)
+        if (ancestorKey === String(_id)) {
+          return response(false, 400, 'A category cannot be moved beneath itself or one of its descendants.')
+        }
+        if (visited.has(ancestorKey)) {
+          return response(false, 409, 'The selected parent already belongs to a circular category hierarchy.')
+        }
+        visited.add(ancestorKey)
+        const ancestor = await CategoryModel.findOne({
+          _id: ancestorId,
+          deletedAt: null,
+        }).select('_id parentCategory').lean()
+        if (!ancestor) return response(false, 400, 'Parent category was not found or is in trash.')
+        ancestorId = ancestor.parentCategory
+      }
     }
     if (image) {
       const media = await MediaModel.findOne({ _id: image, deletedAt: null }).select('secure_url')
@@ -56,18 +68,13 @@ export async function PUT(request) {
     }
     getCategory.name = name
     getCategory.slug = slug
-    getCategory.department = selectedDepartment
     getCategory.parentCategory = parentId
     if (image !== undefined) getCategory.image = image || null
     if (isVisible !== undefined) getCategory.isVisible = isVisible
+    if (showInNavigation !== undefined) getCategory.showInNavigation = showInNavigation
+    if (status !== undefined) getCategory.status = status
     if (sortOrder !== undefined) getCategory.sortOrder = sortOrder
     await getCategory.save()
-    if (!parentId) {
-      await CategoryModel.updateMany(
-        { parentCategory: getCategory._id },
-        { department: selectedDepartment }
-      )
-    }
     return response(true, 200, 'Category Updated successfully.')
 
   } catch (error) {
