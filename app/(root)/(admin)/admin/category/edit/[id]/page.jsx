@@ -37,9 +37,10 @@ const EditCategory = ({ params }) => {
     name: true,
     slug: true
   }).extend({
-    department: z.enum(['men', 'women', 'unisex']),
     parentCategory: z.string(),
     isVisible: z.boolean(),
+    showInNavigation: z.boolean(),
+    status: z.enum(['draft', 'published']),
     sortOrder: z.number().int().min(0),
   });
 
@@ -49,9 +50,10 @@ const EditCategory = ({ params }) => {
       _id: id,
       name: "",
       slug: "",
-      department: "unisex",
       parentCategory: "",
       isVisible: true,
+      showInNavigation: true,
+      status: 'published',
       sortOrder: 0,
     },
   });
@@ -63,9 +65,10 @@ const EditCategory = ({ params }) => {
         _id: data?._id,
         name: data?.name,
         slug: data?.slug,
-        department: data?.department || 'unisex',
         parentCategory: data?.parentCategory || '',
         isVisible: data?.isVisible !== false,
+        showInNavigation: data?.showInNavigation !== false,
+        status: data?.status || 'published',
         sortOrder: data?.sortOrder ?? 0,
       })
       setSelectedMedia(data?.image?._id
@@ -193,16 +196,49 @@ const EditCategory = ({ params }) => {
 
               <FormField
                 control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem className="mb-5">
+                    <FormLabel>Publication status</FormLabel>
+                    <FormControl>
+                      <select {...field} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                        <option value="draft">Draft</option>
+                        <option value="published">Published</option>
+                      </select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
                 name="isVisible"
                 render={({ field }) => (
                   <FormItem className="mb-5 flex items-center gap-3">
-                    <FormLabel className="mb-0">Show this category</FormLabel>
+                    <FormLabel className="mb-0">Visible on storefront</FormLabel>
                     <FormControl>
                       <input type="checkbox" checked={field.value}
                         onChange={(event) => field.onChange(event.target.checked)}
                         className="size-4 accent-primary" />
                     </FormControl>
-                    <span className="text-xs text-gray-500">A hidden parent also hides this category publicly.</span>
+                    <span className="text-xs text-gray-500">A hidden or draft parent also hides descendants publicly.</span>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="showInNavigation"
+                render={({ field }) => (
+                  <FormItem className="mb-5 flex items-center gap-3">
+                    <FormLabel className="mb-0">Include in navigation</FormLabel>
+                    <FormControl>
+                      <input type="checkbox" checked={field.value}
+                        onChange={(event) => field.onChange(event.target.checked)}
+                        className="size-4 accent-primary" />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
