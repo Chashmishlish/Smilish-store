@@ -1,6 +1,6 @@
 'use client'
 import useFetch from '@/hooks/useFetch'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   Accordion,
   AccordionContent,
@@ -14,6 +14,34 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { WEBSITE_SHOP } from '@/routes/WebsiteRoute'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
+import { buildCategoryTree } from '@/lib/categoryTree'
+
+function CategoryFilterNode({ category, depth, selectedCategory, onToggle }) {
+  return (
+    <li className="mb-3">
+      <label className="flex cursor-pointer items-center space-x-3" style={{ paddingLeft: `${depth * 12}px` }}>
+        <Checkbox
+          onCheckedChange={() => onToggle(category.slug)}
+          checked={selectedCategory.includes(category.slug)}
+        />
+        <span>{category.name}</span>
+      </label>
+      {category.children.length > 0 && (
+        <ul className="mt-3 border-l border-border pl-3">
+          {category.children.map((child) => (
+            <CategoryFilterNode
+              key={child._id}
+              category={child}
+              depth={depth + 1}
+              selectedCategory={selectedCategory}
+              onToggle={onToggle}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
 
 const Filter = () => {
  const searchParams = useSearchParams()
@@ -25,6 +53,10 @@ const Filter = () => {
   const { data: categoryData } = useFetch('/api/category/get-category')
   const { data: colorData } = useFetch('/api/product-variant/colors')
   const { data: sizeData } = useFetch('/api/product-variant/size')
+  const categoryTree = useMemo(
+    () => buildCategoryTree(categoryData?.success ? categoryData.data : []),
+    [categoryData]
+  )
 
   const urlSearchParams = new URLSearchParams(searchParams.toString())
   const router = useRouter()
@@ -111,16 +143,14 @@ const Filter = () => {
           <AccordionContent>
             <div className='max-h-48 overflow-auto'>
               <ul>
-                {categoryData && categoryData.success && categoryData.data.map((category) => (
-                  <li key={category._id} className='mb-3'>
-                    <label className='flex items-center space-x-3 cursor-pointer'>
-                      <Checkbox
-                        onCheckedChange={() => handleCategoryFilter(category.slug)}
-                        checked={selectedCategory.includes(category.slug)}
-                      />
-                      <span>{category.name}</span>
-                    </label>
-                  </li>
+                {categoryTree.map((category) => (
+                  <CategoryFilterNode
+                    key={category._id}
+                    category={category}
+                    depth={0}
+                    selectedCategory={selectedCategory}
+                    onToggle={handleCategoryFilter}
+                  />
                 ))}
               </ul>
             </div>

@@ -33,19 +33,19 @@ The script uses `MONGODB_URI` from `.env.local`, updates existing category docum
 The hierarchy migration defaults to a dry run and requires a separate snapshot of all category documents, product-category assignments, and category indexes. Create a new, non-overwriting snapshot first:
 
 ```bash
-node scripts/backupCategoryData.mjs --output=<absolute-path-to-backup.ejson>
+node scripts/backupCategoryData.mjs --output="C:\backups\category-prechange.ejson"
 ```
 
 Review the dry-run proposal against that snapshot:
 
 ```bash
-node scripts/migrateDynamicCategoryHierarchy.mjs --backup=<absolute-path-to-backup.ejson>
+node scripts/migrateDynamicCategoryHierarchy.mjs --backup="C:\backups\category-prechange.ejson"
 ```
 
 Only after verifying the proposed parent links and archive list, apply it explicitly:
 
 ```bash
-node scripts/migrateDynamicCategoryHierarchy.mjs --apply --backup=<absolute-path-to-backup.ejson>
+node scripts/migrateDynamicCategoryHierarchy.mjs --apply --backup="C:\backups\category-prechange.ejson"
 ```
 
 The migration refuses to continue if category data or product assignments differ from the supplied backup, the expected source categories are missing, or MongoDB transactions are unavailable. It preserves existing category IDs and product assignments, archives selected categories through `deletedAt` rather than permanently deleting them, and updates the category-name index for sibling-scoped names. This is a one-time migration for the current seed data; future category management is handled dynamically through the Admin Panel and MongoDB.

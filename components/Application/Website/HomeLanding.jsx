@@ -9,6 +9,44 @@ import ProductBox from './ProductBox'
 import heroFallback from '@/public/assests/images/Slider1.png'
 import { WEBSITE_SHOP } from '@/routes/WebsiteRoute'
 import { isVideoMediaUrl } from '@/lib/media'
+import { buildCategoryTree } from '@/lib/categoryTree'
+
+function CategoryCircleBranch({ category, depth = 0 }) {
+  const children = category.children
+  const imageUrl = category.image?.secure_url
+
+  return (
+    <div className={`min-w-0 ${depth > 0 ? 'border-l border-[#eeece7] pl-3' : ''}`}>
+      <Link
+        href={`${WEBSITE_SHOP}?category=${encodeURIComponent(category.slug)}`}
+        className="group flex min-w-0 flex-col items-center gap-2 text-center"
+      >
+        <span className={`relative overflow-hidden rounded-full bg-[#f1eee8] ${depth === 0 ? 'size-20 sm:size-24' : 'size-16 sm:size-20'}`}>
+          {imageUrl && !isVideoMediaUrl(imageUrl) && (
+            <Image
+              src={imageUrl}
+              alt={category.image?.alt || category.name}
+              fill
+              unoptimized
+              sizes={depth === 0 ? '96px' : '80px'}
+              className="object-cover transition duration-500 group-hover:scale-105"
+            />
+          )}
+        </span>
+        <span className="text-xs font-medium text-gray-700 group-hover:text-[#a75e70] sm:text-sm">
+          {category.name}
+        </span>
+      </Link>
+      {children.length > 0 && (
+        <div className={`mt-4 grid grid-cols-2 gap-3 ${depth === 0 ? 'sm:grid-cols-3' : ''}`}>
+          {children.map((child) => (
+            <CategoryCircleBranch key={child._id} category={child} depth={depth + 1} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function HomeLanding() {
   const [homepage, setHomepage] = useState(null)
@@ -30,11 +68,7 @@ export default function HomeLanding() {
   const settings = homepage?.settings
   const heroUrl = settings?.heroMedia?.secure_url
   const heroImage = heroUrl && !isVideoMediaUrl(heroUrl) ? heroUrl : heroFallback
-  const categories = homepage?.categories || []
-  const rootCategories = categories.filter((category) => !category.parentCategory)
-  const childCategories = (categoryId) => categories.filter(
-    (category) => String(category.parentCategory) === String(categoryId)
-  )
+  const rootCategories = buildCategoryTree(homepage?.categories || [])
 
   return (
     <div className="bg-[#faf9f6] text-[#20211f]">
@@ -102,27 +136,11 @@ export default function HomeLanding() {
                   <span className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
                   <span className="relative text-2xl font-semibold sm:text-3xl">{rootCategory.name}</span>
                 </Link>
-                {childCategories(rootCategory._id).length > 0 && (
+                {rootCategory.children.length > 0 && (
                   <div className="grid grid-cols-3 gap-3 p-4">
-                    {childCategories(rootCategory._id).map((category) => {
-                      const imageUrl = category.image?.secure_url
-                      return (
-                        <Link key={category._id}
-                          href={`${WEBSITE_SHOP}?category=${encodeURIComponent(category.slug)}`}
-                          className="group flex min-w-0 flex-col items-center gap-2 text-center">
-                          <span className="relative size-20 overflow-hidden rounded-full bg-[#f1eee8] sm:size-24">
-                            {imageUrl && !isVideoMediaUrl(imageUrl) && (
-                              <Image src={imageUrl} alt={category.image?.alt || category.name}
-                                fill unoptimized sizes="96px"
-                                className="object-cover transition duration-500 group-hover:scale-105" />
-                            )}
-                          </span>
-                          <span className="text-xs font-medium text-gray-700 group-hover:text-[#a75e70] sm:text-sm">
-                            {category.name}
-                          </span>
-                        </Link>
-                      )
-                    })}
+                    {rootCategory.children.map((category) => (
+                      <CategoryCircleBranch key={category._id} category={category} />
+                    ))}
                   </div>
                 )}
               </article>

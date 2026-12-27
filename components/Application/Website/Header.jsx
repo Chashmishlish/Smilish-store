@@ -5,7 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import axios from 'axios'
 import { useSelector } from 'react-redux'
-import { Bell, ChevronDown, Heart, Search, UserRound } from 'lucide-react'
+import { Bell, ChevronRight, Heart, Search, UserRound } from 'lucide-react'
 import { FaBars, FaTimes } from 'react-icons/fa'
 import Cart from './Cart'
 import SearchPanel from './Search'
@@ -14,12 +14,59 @@ import logo from '@/public/assests/images/logo-bgb.png'
 import userIcon from '@/public/assests/images/user.png'
 import { USER_DASHBOARD, WEBSITE_HOME, WEBSITE_LOGIN, WEBSITE_SHOP } from '@/routes/WebsiteRoute'
 import { getWishlist, wishlistEventName } from '@/lib/wishlist'
+import { buildCategoryTree } from '@/lib/categoryTree'
+
+function MobileCategoryItem({ category, depth, expandedCategoryIds, onToggle, onNavigate }) {
+  const isExpanded = expandedCategoryIds.has(String(category._id))
+  const hasChildren = category.children.length > 0
+
+  return (
+    <li>
+      <div className="flex items-center gap-2" style={{ paddingLeft: `${depth * 12}px` }}>
+        <Link
+          href={`${WEBSITE_SHOP}?category=${encodeURIComponent(category.slug)}`}
+          onClick={onNavigate}
+          className="min-w-0 flex-1 py-1 font-medium text-gray-700 transition-colors hover:text-primary"
+        >
+          {category.name}
+        </Link>
+        {hasChildren && (
+          <button
+            type="button"
+            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${category.name}`}
+            aria-expanded={isExpanded}
+            onClick={() => onToggle(category._id)}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-gray-100"
+          >
+            <ChevronRight size={16} className={`transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
+          </button>
+        )}
+      </div>
+      {hasChildren && isExpanded && (
+        <ul className="ml-3 border-l border-gray-200 pl-2">
+          {category.children.map((child) => (
+            <MobileCategoryItem
+              key={child._id}
+              category={child}
+              depth={depth + 1}
+              expandedCategoryIds={expandedCategoryIds}
+              onToggle={onToggle}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
 
 const Header = () => {
   const auth = useSelector((store) => store.authStore.auth)
   const [categories, setCategories] = useState([])
   const [showSearch, setShowSearch] = useState(false)
   const [isMobileMenu, setIsMobileMenu] = useState(false)
+  const [showAllMobileCategories, setShowAllMobileCategories] = useState(false)
+  const [expandedCategoryIds, setExpandedCategoryIds] = useState(new Set())
   const [showNotifications, setShowNotifications] = useState(false)
   const [wishlistCount, setWishlistCount] = useState(0)
   const [notifications, setNotifications] = useState([])
@@ -63,14 +110,25 @@ const Header = () => {
     return () => { active = false }
   }, [showNotifications, auth])
 
-  const rootCategories = categories.filter((category) => !category.parentCategory)
-  const childCategories = (categoryId) => categories.filter(
-    (category) => String(category.parentCategory) === String(categoryId)
-  )
+  const rootCategories = buildCategoryTree(categories)
+  const visibleMobileRoots = showAllMobileCategories ? rootCategories : rootCategories.slice(0, 3)
 
   const closeMenu = () => setIsMobileMenu(false)
   const playClickFeedback = () => {
     if (typeof window !== 'undefined' && navigator.vibrate) navigator.vibrate(20)
+  }
+  const navigateFromMenu = () => {
+    closeMenu()
+    playClickFeedback()
+  }
+  const toggleCategory = (categoryId) => {
+    setExpandedCategoryIds((current) => {
+      const next = new Set(current)
+      const id = String(categoryId)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
   }
   const toggleSearch = () => {
     setShowSearch((current) => !current)
@@ -84,27 +142,18 @@ const Header = () => {
           <Image src={logo} width={383} height={146} alt="Smilish" className="w-[94px] sm:w-[112px] lg:w-[128px]" priority />
         </Link>
 
-        <nav className="hidden items-center gap-8 lg:flex">
-          <Link href={WEBSITE_SHOP} className="text-sm font-medium hover:text-[#a75e70]">New in</Link>
+        <nav aria-label="Main navigation" className="hidden min-w-0 flex-1 items-center justify-center gap-8 overflow-x-auto lg:flex">
+          <Link href={WEBSITE_HOME} className="shrink-0 text-sm font-medium hover:text-[#a75e70]">Home</Link>
+          <Link href="/about-us" className="shrink-0 text-sm font-medium hover:text-[#a75e70]">About</Link>
           {rootCategories.map((rootCategory) => (
-            <div key={rootCategory._id} className="group relative flex h-[78px] items-center">
-              <Link href={`${WEBSITE_SHOP}?category=${encodeURIComponent(rootCategory.slug)}`} className="flex items-center gap-1 text-sm font-medium hover:text-[#a75e70]">
-                {rootCategory.name} {childCategories(rootCategory._id).length > 0 && <ChevronDown size={14} />}
-              </Link>
-              {childCategories(rootCategory._id).length > 0 && (
-                <div className="invisible absolute left-0 top-[68px] min-w-48 translate-y-1 rounded-xl border border-[#eeece7] bg-white p-2 opacity-0 shadow-xl transition group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
-                {childCategories(rootCategory._id).map((category) => (
-                  <div key={category._id}>
-                    <Link href={`${WEBSITE_SHOP}?category=${category.slug}`} className="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-[#f7f4ef]">
-                      {category.name}
-                    </Link>
-                  </div>
-                ))}
-                </div>
-              )}
-            </div>
+            <Link
+              key={rootCategory._id}
+              href={`${WEBSITE_SHOP}?category=${encodeURIComponent(rootCategory.slug)}`}
+              className="shrink-0 text-sm font-medium hover:text-[#a75e70]"
+            >
+              {rootCategory.name}
+            </Link>
           ))}
-          <Link href="/about-us" className="text-sm font-medium hover:text-[#a75e70]">Our story</Link>
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center">
@@ -181,7 +230,7 @@ const Header = () => {
         aria-label="Mobile navigation"
         aria-hidden={!isMobileMenu}
         inert={!isMobileMenu}
-        className={`fixed left-0 top-16 z-50 w-[85vw] max-w-[340px] rounded-r-2xl bg-white shadow-lg transition-transform duration-300 ease-in-out lg:hidden ${isMobileMenu ? 'translate-x-0' : '-translate-x-full pointer-events-none'}`}
+        className={`fixed left-0 top-16 z-50 max-h-[calc(100dvh-4rem)] w-[85vw] max-w-[340px] overflow-y-auto rounded-r-2xl bg-white shadow-lg transition-transform duration-300 ease-in-out lg:hidden ${isMobileMenu ? 'translate-x-0' : '-translate-x-full pointer-events-none'}`}
       >
         <div className="flex items-center justify-between border-b p-4">
           <Link href={WEBSITE_HOME} onClick={() => { closeMenu(); playClickFeedback() }}>
@@ -197,35 +246,34 @@ const Header = () => {
           </button>
         </div>
 
-        <ul className="flex flex-col gap-4 p-6">
+        <ul className="flex flex-col gap-2 p-6">
           <li className="font-medium text-gray-700 transition-transform duration-300 hover:translate-x-1 hover:scale-105 hover:text-primary">
-            <Link href={WEBSITE_HOME} onClick={() => { closeMenu(); playClickFeedback() }}>Home</Link>
+            <Link href={WEBSITE_HOME} onClick={navigateFromMenu}>Home</Link>
           </li>
-          {rootCategories.map((rootCategory) => (
-            <li key={rootCategory._id} className="font-medium text-gray-700">
-              <Link href={`${WEBSITE_SHOP}?category=${encodeURIComponent(rootCategory.slug)}`}
-                onClick={() => { closeMenu(); playClickFeedback() }}
-                className="transition-transform duration-300 hover:translate-x-1 hover:text-primary">
-                {rootCategory.name}
-              </Link>
-              {childCategories(rootCategory._id).length > 0 && (
-                <ul className="mt-2 flex flex-col gap-2 border-l border-gray-200 pl-4">
-                  {childCategories(rootCategory._id).map((category) => (
-                    <li key={category._id} className="text-sm font-normal text-gray-600">
-                      <Link href={`${WEBSITE_SHOP}?category=${encodeURIComponent(category.slug)}`}
-                        onClick={() => { closeMenu(); playClickFeedback() }}
-                        className="hover:text-primary">
-                        {category.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
+          <li className="font-medium text-gray-700 transition-transform duration-300 hover:translate-x-1 hover:scale-105 hover:text-primary">
+            <Link href="/about-us" onClick={navigateFromMenu}>About</Link>
+          </li>
+          {visibleMobileRoots.map((category) => (
+            <MobileCategoryItem
+              key={category._id}
+              category={category}
+              depth={0}
+              expandedCategoryIds={expandedCategoryIds}
+              onToggle={toggleCategory}
+              onNavigate={navigateFromMenu}
+            />
           ))}
-          <li className="font-medium text-gray-700 transition-transform duration-300 hover:translate-x-1 hover:scale-105 hover:text-primary">
-            <Link href="/about-us" onClick={() => { closeMenu(); playClickFeedback() }}>About</Link>
-          </li>
+          {rootCategories.length > 3 && (
+            <li>
+              <button
+                type="button"
+                onClick={() => setShowAllMobileCategories((current) => !current)}
+                className="py-1 text-sm font-semibold text-[#a75e70] underline underline-offset-4"
+              >
+                {showAllMobileCategories ? 'Show fewer categories' : 'View all categories'}
+              </button>
+            </li>
+          )}
         </ul>
       </nav>
     </header>
