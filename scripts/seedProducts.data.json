@@ -1,0 +1,374 @@
+[
+  {
+    "name": "Purple Anime Print Hoodie",
+    "category": "hoodies",
+    "color": "Purple",
+    "mrp": 2999,
+    "sellingPrice": 2499,
+    "image": {
+      "asset_id": "11877ba7a88085748c48d78eb98b8728",
+      "public_id": "81ZYZa-tsjL._SY879__kvarjg",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234351/81ZYZa-tsjL._SY879__kvarjg.jpg"
+    }
+  },
+  {
+    "name": "Just Keep Going Oversized Tee",
+    "category": "oversized",
+    "color": "Maroon",
+    "mrp": 1999,
+    "sellingPrice": 1499,
+    "image": {
+      "asset_id": "1f77d09ee00bae2617698f3672c4f904",
+      "public_id": "619oydTctPL._SY879__tnt6pk",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234352/619oydTctPL._SY879__tnt6pk.jpg"
+    }
+  },
+  {
+    "name": "Brooklyn Zip Polo Sweatshirt",
+    "category": "polo",
+    "color": "Beige",
+    "mrp": 2799,
+    "sellingPrice": 2199,
+    "image": {
+      "asset_id": "f94ee97c58ad078b8dfff305578fc992",
+      "public_id": "7163eL99URL._SY879__mcgnul",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234352/7163eL99URL._SY879__mcgnul.jpg"
+    }
+  },
+  {
+    "name": "Classic Beige T-Shirt",
+    "category": "t-shirts",
+    "color": "Beige",
+    "mrp": 1499,
+    "sellingPrice": 999,
+    "image": {
+      "asset_id": "381d868821cbbe418ae6c3dec08ff130",
+      "public_id": "images_s20fjx",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1778253343/images_s20fjx.jpg"
+    }
+  },
+  {
+    "name": "Performance Quarter-Zip Full Sleeve",
+    "category": "full-sleeves",
+    "color": "Blue",
+    "mrp": 2499,
+    "sellingPrice": 1899,
+    "image": {
+      "asset_id": "1d4b4ce17992638f72ccde84b9b86121",
+      "public_id": "616bDUoOBjL._SX679__m8fsma",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234352/616bDUoOBjL._SX679__m8fsma.jpg"
+    }
+  },
+  {
+    "name": "Kanji Sleeve Print Hoodie",
+    "category": "hoodies",
+    "color": "Black",
+    "mrp": 2999,
+    "sellingPrice": 2399,
+    "image": {
+      "asset_id": "d45c6970ad6a23e93a5a105dd50ca643",
+      "public_id": "71x6oFR4vPL._SY879__osehr9",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234351/71x6oFR4vPL._SY879__osehr9.jpg"
+    }
+  },
+  {
+    "name": "Authentic Striped Sleeve Oversized Tee",
+    "category": "oversized",
+    "color": "Black",
+    "mrp": 1999,
+    "sellingPrice": 1599,
+    "image": {
+      "asset_id": "c47bdf68597e7d1858f013b4cdfcbd26",
+      "public_id": "613KABeTdwL._SY879__xsrl5n",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234352/613KABeTdwL._SY879__xsrl5n.jpg"
+    }
+  },
+  {
+    "name": "Olive Striped Full Sleeve Polo",
+    "category": "polo",
+    "color": "Olive",
+    "mrp": 2299,
+    "sellingPrice": 1799,
+    "image": {
+      "asset_id": "dac3aef85ff7805ab4260c14bea78344",
+      "public_id": "61NUaoUOpjL._SX679__il6iro",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234349/61NUaoUOpjL._SX679__il6iro.jpg"
+    }
+  },
+  {
+    "name": "Make It Happen T-Shirt",
+    "category": "t-shirts",
+    "color": "Black",
+    "mrp": 1499,
+    "sellingPrice": 1099,
+    "image": {
+      "asset_id": "9c5b0a3a1f291bc202a63b6b8a993996",
+      "public_id": "519GQ8xUvTL._SX679__pxmwfv",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234351/519GQ8xUvTL._SX679__pxmwfv.jpg"
+    }
+  },
+  {
+    "name": "Brown Crew Neck Full Sleeve",
+    "category": "full-sleeves",
+    "color": "Brown",
+    "mrp": 2299,
+    "sellingPrice": 1699,
+    "image": {
+      "asset_id": "279c7b536cb26843cb2de2b89492e874",
+      "public_id": "61WKya5IjbL._SX679__sc07ip",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234350/61WKya5IjbL._SX679__sc07ip.jpg"
+    }
+  },
+  {
+    "name": "White Anime Print Hoodie",
+    "category": "hoodies",
+    "color": "White",
+    "mrp": 2999,
+    "sellingPrice": 2499,
+    "image": {
+      "asset_id": "02c8cfacc6fb85cef10923c67afe48a3",
+      "public_id": "81_3g00XzmL._SY879__khhp7q",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234351/81_3g00XzmL._SY879__khhp7q.jpg"
+    }
+  },
+  {
+    "name": "Tiger Back Print Oversized Tee",
+    "category": "oversized",
+    "color": "Dusty Pink",
+    "mrp": 2199,
+    "sellingPrice": 1699,
+    "image": {
+      "asset_id": "bbcd2adb33538aaf3b3b91f409571951",
+      "public_id": "612Rl6GKHoL._SX679__mkabxv",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234352/612Rl6GKHoL._SX679__mkabxv.jpg"
+    }
+  },
+  {
+    "name": "White Striped Full Sleeve Polo",
+    "category": "polo",
+    "color": "White",
+    "mrp": 2299,
+    "sellingPrice": 1799,
+    "image": {
+      "asset_id": "66ccfbea182793edbfffb00e7286b1b3",
+      "public_id": "61I7ngUe1nL._SX679__dlgo7k",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234348/61I7ngUe1nL._SX679__dlgo7k.jpg"
+    }
+  },
+  {
+    "name": "Ribbed Olive T-Shirt",
+    "category": "t-shirts",
+    "color": "Olive",
+    "mrp": 1699,
+    "sellingPrice": 1199,
+    "image": {
+      "asset_id": "6cd36fe2ccba0e0402033a6d55e4ac2a",
+      "public_id": "81SmdXbojdL._SX679__qhg9qh",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234351/81SmdXbojdL._SX679__qhg9qh.jpg"
+    }
+  },
+  {
+    "name": "Cute Bear Print Sweatshirt",
+    "category": "full-sleeves",
+    "color": "Brown",
+    "mrp": 2499,
+    "sellingPrice": 1899,
+    "image": {
+      "asset_id": "53e4f36f54bb0eb32dd61c05cdaf61cd",
+      "public_id": "51GUSVp8jYL._SX679__np9pam",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234348/51GUSVp8jYL._SX679__np9pam.jpg"
+    }
+  },
+  {
+    "name": "Attack On Titan Back Print Hoodie",
+    "category": "hoodies",
+    "color": "Black",
+    "mrp": 2999,
+    "sellingPrice": 2599,
+    "image": {
+      "asset_id": "e68a6c277baa5da44c010f6fd15ac791",
+      "public_id": "71F2yJDIM0L._SX679__kwgm9e",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234350/71F2yJDIM0L._SX679__kwgm9e.jpg"
+    }
+  },
+  {
+    "name": "Essential Navy Oversized Tee",
+    "category": "oversized",
+    "color": "Navy",
+    "mrp": 1799,
+    "sellingPrice": 1299,
+    "image": {
+      "asset_id": "93a39ebb2b5234088438da36fdd39046",
+      "public_id": "511kgCPI5eL._SY879__f6hyp6",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234351/511kgCPI5eL._SY879__f6hyp6.jpg"
+    }
+  },
+  {
+    "name": "Mint Rugby Polo",
+    "category": "polo",
+    "color": "Mint",
+    "mrp": 2399,
+    "sellingPrice": 1899,
+    "image": {
+      "asset_id": "79192c13b76a8b575e8febfddbff7b28",
+      "public_id": "51s3QfodazL._SY879__gygus8",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234348/51s3QfodazL._SY879__gygus8.jpg"
+    }
+  },
+  {
+    "name": "Ribbed Tan T-Shirt",
+    "category": "t-shirts",
+    "color": "Tan",
+    "mrp": 1699,
+    "sellingPrice": 1199,
+    "image": {
+      "asset_id": "681012f94fa0f07121ac9185e9fb18c5",
+      "public_id": "41o7qz_iJfL_zqlyq0",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234326/41o7qz_iJfL_zqlyq0.jpg"
+    }
+  },
+  {
+    "name": "Colour Block Full Sleeve Sweatshirt",
+    "category": "full-sleeves",
+    "color": "Green",
+    "mrp": 2499,
+    "sellingPrice": 1999,
+    "image": {
+      "asset_id": "612b87d5dc82a464f1e03db972f99456",
+      "public_id": "51e9634fE5L._SY879__zitcx8",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234347/51e9634fE5L._SY879__zitcx8.jpg"
+    }
+  },
+  {
+    "name": "Avengers Logo Hoodie",
+    "category": "hoodies",
+    "color": "Black",
+    "mrp": 2899,
+    "sellingPrice": 2299,
+    "image": {
+      "asset_id": "44914fdfdd7114975af44cf7d1035e74",
+      "public_id": "61S99Wdk71L._SY879__whvswj",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234349/61S99Wdk71L._SY879__whvswj.jpg"
+    }
+  },
+  {
+    "name": "Hearts Print Oversized Tee",
+    "category": "oversized",
+    "color": "Brown",
+    "mrp": 1899,
+    "sellingPrice": 1399,
+    "image": {
+      "asset_id": "1491328d06f9134086de70de6355f3d4",
+      "public_id": "71_x0eG5vQL._SY879__byvlpb",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234350/71_x0eG5vQL._SY879__byvlpb.jpg"
+    }
+  },
+  {
+    "name": "Wings Of Freedom Hoodie",
+    "category": "hoodies",
+    "color": "Olive",
+    "mrp": 2899,
+    "sellingPrice": 2299,
+    "image": {
+      "asset_id": "46c0c9220c304d1b2186ec29792b83fa",
+      "public_id": "61Psy65s0nL._SX679__ietopq",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234349/61Psy65s0nL._SX679__ietopq.jpg"
+    }
+  },
+  {
+    "name": "Wild Soul Oversized Tee",
+    "category": "oversized",
+    "color": "Grey",
+    "mrp": 1999,
+    "sellingPrice": 1499,
+    "image": {
+      "asset_id": "a3e60582eab0eae4ea675d055e3cf72a",
+      "public_id": "61xXO4SSioL._SX679__u9kbco",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234350/61xXO4SSioL._SX679__u9kbco.jpg"
+    }
+  },
+  {
+    "name": "Eternal Outline Hoodie",
+    "category": "hoodies",
+    "color": "Black",
+    "mrp": 2799,
+    "sellingPrice": 2199,
+    "image": {
+      "asset_id": "e8f8a0002863e3186ec5291e009419c6",
+      "public_id": "61Piw8KGZ0L._SY879__hli6mp",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234349/61Piw8KGZ0L._SY879__hli6mp.jpg"
+    }
+  },
+  {
+    "name": "Just Roar Oversized Tee",
+    "category": "oversized",
+    "color": "Brown",
+    "mrp": 1999,
+    "sellingPrice": 1499,
+    "image": {
+      "asset_id": "9623acbd6112c92594cd88b853611a92",
+      "public_id": "61n8G12sUML._SY879__cwqizv",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234349/61n8G12sUML._SY879__cwqizv.jpg"
+    }
+  },
+  {
+    "name": "Flame Warrior Hoodie",
+    "category": "hoodies",
+    "color": "Black",
+    "mrp": 2899,
+    "sellingPrice": 2299,
+    "image": {
+      "asset_id": "9efebe8d7c042abbcf38d62ec8f67488",
+      "public_id": "51WSD31hsxL._SX679__vvaj00",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234348/51WSD31hsxL._SX679__vvaj00.jpg"
+    }
+  },
+  {
+    "name": "Half Pattern Oversized Tee",
+    "category": "oversized",
+    "color": "Cream",
+    "mrp": 2199,
+    "sellingPrice": 1699,
+    "image": {
+      "asset_id": "41ed1f3f391734c0858f88ab753c406a",
+      "public_id": "61hMZIrJCTL._SY879__ulxlhy",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234348/61hMZIrJCTL._SY879__ulxlhy.jpg"
+    }
+  },
+  {
+    "name": "White Colour Block Hoodie",
+    "category": "hoodies",
+    "color": "White",
+    "mrp": 2999,
+    "sellingPrice": 2399,
+    "image": {
+      "asset_id": "b4b662a69ea214a30813dd87b1053867",
+      "public_id": "51BaWHbbziL._SX679__ka27gu",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234327/51BaWHbbziL._SX679__ka27gu.jpg"
+    }
+  },
+  {
+    "name": "Minimal Chest Print Oversized Tee",
+    "category": "oversized",
+    "color": "Black",
+    "mrp": 1799,
+    "sellingPrice": 1299,
+    "image": {
+      "asset_id": "3f9a894c621744f671215dd5531a5c4c",
+      "public_id": "51dDMRSS5PL._SX679__yxncyk",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234347/51dDMRSS5PL._SX679__yxncyk.jpg"
+    }
+  },
+  {
+    "name": "Los Angeles Contrast Hoodie",
+    "category": "hoodies",
+    "color": "Navy",
+    "mrp": 2899,
+    "sellingPrice": 2299,
+    "image": {
+      "asset_id": "71e849b4d0200b7639bae4f9de1c78ad",
+      "public_id": "41oxHlqVLXL_b4mmv9",
+      "secure_url": "https://res.cloudinary.com/dxrvocvqq/image/upload/v1757234327/41oxHlqVLXL_b4mmv9.jpg"
+    }
+  }
+]
