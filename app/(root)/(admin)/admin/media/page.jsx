@@ -163,11 +163,10 @@ const MediaPage = () => {
                                         </Button>
 
                                         <Button
-                                            variant='destructive'
-                                            onClick={() => handleDelete(selectedMedia, deleteType)}
-                                        >
-                                            Delete Permanently
-                                        </Button>
+                                            variant='outline'
+                                            disabled
+                                            title="Media deletion is disabled to preserve product and order references"
+                                        >Permanent delete disabled</Button>
                                     </>
                                 )}
                             </div>

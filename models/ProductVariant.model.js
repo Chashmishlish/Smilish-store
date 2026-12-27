@@ -8,13 +8,19 @@ const ProductVariantSchema = new mongoose.Schema({
     },
     color:{
         type: String,
-        required: true,
         trim: true,
     },
     size:{
         type: String,
-        required: true,
         trim: true,
+    },
+    optionValues: [{
+        key: { type: String, required: true, trim: true },
+        label: { type: String, required: true, trim: true },
+        value: { type: String, required: true, trim: true },
+    }],
+    priceOverride: {
+        type: Boolean,
     },
     mrp:{
         type: Number,
@@ -25,6 +31,24 @@ const ProductVariantSchema = new mongoose.Schema({
     },
     discountPercentage:{
         type: Number,
+    },
+    discountType: {
+        type: String,
+        enum: ['none', 'percentage', 'fixed', 'manual'],
+    },
+    discountValue: {
+        type: Number,
+        min: 0,
+    },
+    discountStartsAt: {
+        type: Date,
+    },
+    discountEndsAt: {
+        type: Date,
+    },
+    status: {
+        type: String,
+        enum: ['draft', 'published', 'archived'],
     },
     sku:{
         type: String,

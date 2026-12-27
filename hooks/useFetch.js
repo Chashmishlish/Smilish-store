@@ -20,6 +20,12 @@ const useFetch = (url, method = "GET", options = {}) => {
 
     useEffect(() => {
         const apiCall = async () => {
+            if (!url) {
+                setData(null)
+                setLoading(false)
+                setError(null)
+                return
+            }
             setLoading(true)
             setError(null)
             try {

@@ -19,10 +19,12 @@ if (!validate.success) {
 
 // const { code, minimumShoppingAmount } = validate.data;
 const { code } = validate.data;
-const { subTotal } = payload; // ✅ frontend se sirf subTotal bhejna hai
+const subTotal = Number(payload.subTotal);
+if (!Number.isFinite(subTotal) || subTotal < 0) {
+  return response(false, 400, 'Invalid cart subtotal.')
+}
 
-
-const couponData = await CouponModel.findOne({ code }).lean();
+const couponData = await CouponModel.findOne({ code, deletedAt: null }).lean();
 
 if (!couponData) {
   return response(false, 400, 'Invalid or expired coupon code.')
@@ -38,12 +40,10 @@ console.log("🔍 minimumShoppingAmount (DB se):", couponData.minimumShoppingAmo
 console.log("🎯 discountPercent (DB se):", couponData.discountPercent, typeof couponData.discountPercent);
 
 // Discount calculation ke liye
-if (subTotal >= couponData.minimumShoppingAmount) {
-  const discountAmount = (subTotal * couponData.discountPercent) / 100;
-  console.log("💰 Calculated Discount:", discountAmount);
-
-  const finalTotal = subTotal - discountAmount;
-  console.log("🧾 Final Total after Discount:", finalTotal);
+if (!Number.isFinite(Number(couponData.discountPercent)) ||
+    Number(couponData.discountPercent) < 0 ||
+    Number(couponData.discountPercent) > 100) {
+  return response(false, 400, 'Coupon discount is invalid.')
 }
 
 

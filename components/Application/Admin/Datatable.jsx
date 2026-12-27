@@ -30,7 +30,8 @@ const Datatable = ({
   deleteEndpoint,
   deleteType,
   trashView,
-  createAction
+  createAction,
+  allowPermanentDelete = true
 }) => {
   // filters, sorting and pagination states
   const [columnFilters, setColumnFilters] = useState([])
@@ -249,14 +250,16 @@ const Datatable = ({
                 <RestoreFromTrashIcon />
               </IconButton>
             </Tooltip>
-            <Tooltip title="Delete Permanently">
-              <IconButton
-                disabled={!table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()}
-                onClick={() => handleDelete(Object.keys(rowSelection), deleteType)}
-              >
-                <DeleteForeverIcon />
-              </IconButton>
-            </Tooltip>
+            {allowPermanentDelete && (
+              <Tooltip title="Delete Permanently">
+                <IconButton
+                  disabled={!table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()}
+                  onClick={() => handleDelete(Object.keys(rowSelection), deleteType)}
+                >
+                  <DeleteForeverIcon />
+                </IconButton>
+              </Tooltip>
+            )}
           </>
         )}
       </>

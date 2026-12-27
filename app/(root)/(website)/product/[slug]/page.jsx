@@ -5,7 +5,7 @@ import { headers } from 'next/headers'
 
 const ProductPage = async ({ params, searchParams }) => {
     const { slug } = await params
-    const { color, size } = await searchParams
+    const { color, size, options } = await searchParams
 
     const requestHeaders = await headers()
     const host = requestHeaders.get('x-forwarded-host') || requestHeaders.get('host')
@@ -17,6 +17,8 @@ const ProductPage = async ({ params, searchParams }) => {
 
     if (color && size) {
         url += `?color=${color}&size=${size}`
+    } else if (options) {
+        url += `?options=${encodeURIComponent(options)}`
     }
 
     try {
@@ -37,6 +39,8 @@ const ProductPage = async ({ params, searchParams }) => {
                 colors={getProduct?.data?.colors}
                 sizes={getProduct?.data?.sizes}
                 reviewCount={getProduct?.data?.reviewCount}
+                sizeChart={getProduct?.data?.sizeChart}
+                variants={getProduct?.data?.variants || []}
             />
         )
     } catch (error) {

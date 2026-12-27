@@ -1131,7 +1131,14 @@ const [existingOrder, setExistingOrder] = useState(null);
                                   {product.name} </Link>
                               </h4>
                               <p className='text-sm'>Color: {product.color}</p>
-                              <p className='text-sm'>Size: {product.size}</p>
+                              {product.optionValues?.length ? product.optionValues.map((option) => (
+                                <p className='text-sm' key={option.key}>{option.label}: {option.value}</p>
+                              )) : (
+                                <>
+                                  {product.color && <p className='text-sm'>Color: {product.color}</p>}
+                                  {product.size && <p className='text-sm'>Size: {product.size}</p>}
+                                </>
+                              )}
                             </div>
                           </div>
                         </td>

@@ -15,7 +15,8 @@ const DatatableWrapper = ({
     deleteEndpoint,
     deleteType,
     trashView,
-    createAction
+    createAction,
+    allowPermanentDelete = true
 }) => {
 
 
@@ -42,6 +43,7 @@ const DatatableWrapper = ({
                 deleteType={deleteType}
                 trashView={trashView}
                 createAction={createAction}
+                allowPermanentDelete={allowPermanentDelete}
             />
         </ThemeProvider>
     )

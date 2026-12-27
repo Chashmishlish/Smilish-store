@@ -1,9 +1,14 @@
 import { isAuthenticated } from "@/lib/authentication";
 import { connectDB } from "@/lib/databaseConnection";
 import { catchError, response } from "@/lib/helperFunction";
-import { zSchema } from "@/lib/zodSchema";
 import ProductModel from "@/models/Product.model";
+import ProductVariantModel from "@/models/ProductVariant.model";
 import { encode } from "entities";
+import { productInputSchema } from "@/lib/productSchemas";
+import { calculateProductPrice } from "@/lib/productPricing";
+import { isVariantCombinationValid } from "@/lib/productSchemas";
+import MediaModel from "@/models/Media.model";
+import SizeChartModel from "@/models/SizeChart.model";
 
 export async function PUT(request) {
   try {
@@ -15,25 +20,26 @@ export async function PUT(request) {
     await connectDB();
     const payload = await request.json();
 
-    const schema = zSchema.pick({
-      _id: true,
-      name: true,
-      slug: true,
-      category: true,
-      // subCategory: true,
-      mrp: false,
-      sellingPrice: true,
-      discountPercentage: true,
-      media: true,
-      description: true,
-    });
-
-    const validate = schema.safeParse(payload);
+    const validate = productInputSchema.safeParse(payload);
     if (!validate.success) {
       return response(false, 400, "Invalid or missing field.", validate.error);
     }
 
     const validatedData = validate.data;
+    if (!validatedData._id) {
+      return response(false, 400, "Product ID is required.");
+    }
+    const mediaCount = await MediaModel.countDocuments({ _id: { $in: validatedData.media } });
+    if (mediaCount !== validatedData.media.length) {
+      return response(false, 400, "One or more product images are unavailable.");
+    }
+    if (validatedData.sizeChart && !await SizeChartModel.exists({
+      _id: validatedData.sizeChart,
+      deletedAt: null,
+    })) {
+      return response(false, 400, "The selected size chart is unavailable.");
+    }
+    const price = calculateProductPrice(validatedData);
 
     const getProduct = await ProductModel.findOne({
       deletedAt: null,
@@ -41,6 +47,24 @@ export async function PUT(request) {
     });
     if (!getProduct) {
       return response(false, 404, "Data not found.");
+    }
+    const storedOptionGroups = (getProduct.optionGroups || []).map((group) => ({
+      key: group.key,
+      label: group.label,
+      values: [...group.values],
+    }));
+    const optionsChanged = JSON.stringify(validatedData.optionGroups) !==
+      JSON.stringify(storedOptionGroups);
+    if (validatedData.status === "published" &&
+        (getProduct.status === "draft" || getProduct.status === "archived" || optionsChanged)) {
+      const activeVariants = await ProductVariantModel.find({
+        product: getProduct._id,
+        deletedAt: null,
+        status: { $nin: ["draft", "archived"] },
+      }).select("optionValues color size").lean();
+      if (!activeVariants.some((variant) => isVariantCombinationValid(validatedData, variant))) {
+        return response(false, 409, "Add at least one active variant before publishing this product.");
+      }
     }
 
      // Check duplicate slug
@@ -54,9 +78,11 @@ export async function PUT(request) {
     getProduct.slug = validatedData.slug;
     getProduct.category = validatedData.category;
     // getProduct.subCategory = validatedData.subCategory;
-    getProduct.mrp = validatedData.mrp;
-    getProduct.sellingPrice = validatedData.sellingPrice;
-    getProduct.discountPercentage = validatedData.discountPercentage;
+    Object.assign(getProduct, price);
+    getProduct.productType = validatedData.productType;
+    getProduct.optionGroups = validatedData.optionGroups;
+    getProduct.sizeChart = validatedData.sizeChart || undefined;
+    getProduct.status = validatedData.status;
     getProduct.media = validatedData.media;
     getProduct.description = encode(validatedData.description);
  

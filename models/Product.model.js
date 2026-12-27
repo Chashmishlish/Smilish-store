@@ -33,6 +33,37 @@ const productSchema = new mongoose.Schema({
     discountPercentage:{
         type: Number,
     },
+    discountType: {
+        type: String,
+        enum: ['none', 'percentage', 'fixed', 'manual'],
+    },
+    discountValue: {
+        type: Number,
+        min: 0,
+    },
+    discountStartsAt: {
+        type: Date,
+    },
+    discountEndsAt: {
+        type: Date,
+    },
+    productType: {
+        type: String,
+        trim: true,
+    },
+    optionGroups: [{
+        key: { type: String, required: true, trim: true },
+        label: { type: String, required: true, trim: true },
+        values: [{ type: String, required: true, trim: true }],
+    }],
+    sizeChart: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'SizeChart',
+    },
+    status: {
+        type: String,
+        enum: ['draft', 'published', 'archived'],
+    },
     media:[
         {
             type: mongoose.Schema.Types.ObjectId,

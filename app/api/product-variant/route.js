@@ -113,6 +113,8 @@ export async function GET(request) {
                     sku: 1,
                     color: 1,
                     size: 1,
+                    optionValues: 1,
+                    status: 1,
                     mrp: 1,
                     sellingPrice: 1,
                     discountPercentage: 1,

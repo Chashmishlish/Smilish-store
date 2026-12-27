@@ -7,6 +7,7 @@ import ProductModel from '@/models/Product.model'
 import { z } from 'zod'
 import { isVideoMediaUrl } from '@/lib/media'
 import { getPublicCategories } from '@/lib/categoryVisibility'
+import { calculateProductPrice } from '@/lib/productPricing'
 
 const homepageSchema = z.object({
     eyebrow: z.string().trim().min(1).max(60),
@@ -29,13 +30,19 @@ export async function GET() {
             ? await ProductModel.find({
                 deletedAt: null,
                 category: { $in: publicCategoryIds },
+                $or: [{ status: 'published' }, { status: { $exists: false } }],
             }).sort({ createdAt: -1 }).limit(8).populate('media').lean()
             : []
+
+        const pricedProducts = products.map((product) => ({
+            ...product,
+            ...(product.discountType ? calculateProductPrice(product) : {}),
+        }))
 
         return response(true, 200, 'Homepage data loaded.', {
             settings: settings || null,
             categories,
-            products,
+            products: pricedProducts,
         })
     } catch (error) {
         return catchError(error)

@@ -23,39 +23,72 @@ import { Button } from "@/components/ui/button";
 import loadingSvg from '@/public/assests/images/loading.svg'
 import ProductReview from "@/components/Application/Website/ProductReview";
 
-const ProductDetails = ({ product, variant, colors, sizes, reviewCount }) => {
+const ProductDetails = ({ product, variant, colors = [], sizes = [], reviewCount, sizeChart, variants = [] }) => {
 
     const dispatch = useDispatch()
     const cartStore = useSelector(store => store.cartStore)
     // console.log(cartStore);
 
     const [activeThumb, setActiveThumb] = useState()
+    const [activeVariant, setActiveVariant] = useState(variant)
     const [qty, setQty] = useState(1)
     const [isAddedIntoCart, setIsAddedIntoCart] = useState(false)
     const [isProductLoading, setIsProductLoading] = useState(false)
     useEffect(() => {
         setActiveThumb(variant?.media[0]?.secure_url)
+        setActiveVariant(variant)
     }, [variant])
 
     useEffect(() => {
-        if (cartStore.count > 0) {
-            const existingProduct = cartStore.products.findIndex(
+        const existingProduct = cartStore.products.findIndex(
                 (cartProduct) =>
-                    cartProduct.productId === product._id && cartProduct.variantId === variant._id
-            )
-
-            if (existingProduct >= 0) {
-                setIsAddedIntoCart(true)
-            } else {
-                setIsAddedIntoCart(false)
-            }
-        }
+                    cartProduct.productId === product._id && cartProduct.variantId === activeVariant?._id
+        )
+        setIsAddedIntoCart(existingProduct >= 0)
 
         setIsProductLoading(false)
-    }, [cartStore, product, variant])
+    }, [cartStore, product, activeVariant])
 
     const handleThumb = (thumbUrl) => {
         setActiveThumb(thumbUrl)
+    }
+
+    const handleOptionChange = (key, value) => {
+        const optionValues = (product.optionGroups || []).map((group) => ({
+            key: group.key,
+            label: group.label,
+            value: group.key === key
+                ? value
+                : activeVariant?.optionValues?.find((option) => option.key === group.key)?.value,
+        }))
+        if (optionValues.some((option) => !option.value)) {
+            showToast('error', 'This product has an incomplete variant setup.')
+            return
+        }
+        const matchingVariant = variants.find((item) =>
+            optionValues.length === item.optionValues?.length &&
+            optionValues.every((option) =>
+                item.optionValues.some((itemOption) => itemOption.key === option.key && itemOption.value === option.value)
+            )
+        )
+        if (!matchingVariant) {
+            showToast('error', 'That option combination is not available.')
+            return
+        }
+        setActiveVariant(matchingVariant)
+        setActiveThumb(matchingVariant.media?.[0]?.secure_url)
+    }
+
+    const handleLegacyOptionChange = (key, value) => {
+        const color = key === 'color' ? value : activeVariant.color
+        const size = key === 'size' ? value : activeVariant.size
+        const matchingVariant = variants.find((item) => item.color === color && item.size === size)
+        if (!matchingVariant) {
+            showToast('error', 'That option combination is not available.')
+            return
+        }
+        setActiveVariant(matchingVariant)
+        setActiveThumb(matchingVariant.media?.[0]?.secure_url)
     }
 
     const handleQty = (actionType) => {
@@ -69,16 +102,19 @@ const ProductDetails = ({ product, variant, colors, sizes, reviewCount }) => {
     }
 
     const handleAddToCart = () => {
+        if (!activeVariant) return
         const cartProduct = {
             productId: product._id,
-            variantId: variant._id,
+            variantId: activeVariant._id,
             name: product.name,
             url: product.slug,
-            size: variant.size,
-            color: variant.color,
-            mrp: variant.mrp,
-            sellingPrice: variant.sellingPrice,
-            media: variant?.media?.[0]?.secure_url,
+            size: activeVariant.size,
+            color: activeVariant.color,
+            optionValues: activeVariant.optionValues || [],
+            mrp: activeVariant.mrp,
+            sellingPrice: activeVariant.sellingPrice,
+            discountPercentage: activeVariant.discountPercentage || 0,
+            media: activeVariant?.media?.[0]?.secure_url,
             // media: activeThumb || variant?.media?.[0]?.secure_url,
             qty: qty
         }
@@ -133,7 +169,7 @@ const ProductDetails = ({ product, variant, colors, sizes, reviewCount }) => {
                         />
                     </div>
                     <div className="flex xl:flex-col items-center xl:gap-5 gap-3 xl:w-36 overflow-auto xl:pb-0 pb-2 max-h-[600px]">
-                        {variant?.media?.map((thumb) => (
+                        {activeVariant?.media?.map((thumb) => (
                             <Image
                                 key={thumb._id}
                                 src={thumb?.secure_url || imgPlaceholder.src}
@@ -162,58 +198,88 @@ const ProductDetails = ({ product, variant, colors, sizes, reviewCount }) => {
                     {/* PRICE SECTION */}
                     <div className="flex items-center gap-2 mb-3">
                         <span className="text-xl font-semibold">
-                            {variant.sellingPrice.toLocaleString('en-PK', { style: 'currency', currency: 'PKR' })}
+                            {Number(activeVariant.sellingPrice).toLocaleString('en-PK', { style: 'currency', currency: 'PKR' })}
                         </span>
-                        <span className="text-sm line-through text-gray-500">
-                            {variant.mrp.toLocaleString('en-PK', { style: 'currency', currency: 'PKR' })}
-                        </span>
-                        <span className="bg-red-500 text-white rounded px-3 py-1">
-                            -{variant.discountPercentage}%
-                        </span>
+                        {Number(activeVariant.mrp) > Number(activeVariant.sellingPrice) && (
+                            <>
+                                <span className="text-sm line-through text-gray-500">
+                                    {Number(activeVariant.mrp).toLocaleString('en-PK', { style: 'currency', currency: 'PKR' })}
+                                </span>
+                                <span className="bg-red-500 text-white rounded px-3 py-1">-{activeVariant.discountPercentage || 0}%</span>
+                            </>
+                        )}
                     </div>
 
                     {/* DESCRIPTION */}
                     <div className="line-clamp-3 mb-5" dangerouslySetInnerHTML={{ __html: decode(product.description) }}></div>
 
-                    {/* COLOR OPTIONS */}
-                    <div className="mt-5">
-                        <p className="mb-2">
-                            <span className="font-semibold">Color:</span> {variant?.color}
-                        </p>
-                        {/* CHANGED: gap-5 -> gap-3, flex-wrap added so buttons wrap instead of being in one line */}
-                        <div className="flex flex-wrap gap-3">
-                            {colors.map((color) => (
-                                <Link
-                                    onClick={() => setIsProductLoading(true)}
-                                    href={`${WEBSITE_PRODUCT_DETAILS(product.slug)}?color=${color}&size=${variant.size}`}
-                                    key={color}
-                                    className={`border py-1 px-3 rounded-lg cursor-pointer hover:bg-primary hover:text-white ${color === variant.color ? 'bg-primary text-white' : ''}`}
-                                >
-                                    {color}
-                                </Link>
-                            ))}
+                    {product.optionGroups?.length ? (
+                        <div>
+                            {product.optionGroups.map((group) => {
+                                const selected = activeVariant.optionValues?.find((option) => option.key === group.key)?.value
+                                return (
+                                    <div className="mt-5" key={group.key}>
+                                        <p className="mb-2"><span className="font-semibold">{group.label}:</span> {selected}</p>
+                                        <div className="flex flex-wrap gap-3">
+                                            {group.values.map((value) => (
+                                                <button
+                                                    type="button"
+                                                    key={value}
+                                                    onClick={() => handleOptionChange(group.key, value)}
+                                                    className={`border py-1 px-3 rounded-lg hover:bg-primary hover:text-white ${value === selected ? 'bg-primary text-white' : ''}`}
+                                                >{value}</button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )
+                            })}
                         </div>
-                    </div>
+                    ) : (
+                        <div>
+                            <div className="mt-5">
+                                <p className="mb-2"><span className="font-semibold">Color:</span> {activeVariant?.color}</p>
+                                <div className="flex flex-wrap gap-3">
+                                    {colors.filter(Boolean).map((color) => (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleLegacyOptionChange('color', color)}
+                                            key={color}
+                                            className={`border py-1 px-3 rounded-lg cursor-pointer hover:bg-primary hover:text-white ${color === activeVariant?.color ? 'bg-primary text-white' : ''}`}
+                                        >{color}</button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="mt-5">
+                                <p className="mb-2"><span className="font-semibold">Size:</span> {activeVariant?.size}</p>
+                                <div className="flex flex-wrap gap-3">
+                                    {sizes.filter(Boolean).map((size) => (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleLegacyOptionChange('size', size)}
+                                            key={size}
+                                            className={`border py-1 px-3 rounded-lg cursor-pointer hover:bg-primary hover:text-white ${size === activeVariant?.size ? 'bg-primary text-white' : ''}`}
+                                        >{size}</button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
 
-                    {/* SIZE OPTIONS */}
-                    <div className="mt-5">
-                        <p className="mb-2">
-                            <span className="font-semibold">Size:</span> {variant?.size}
-                        </p>
-                        {/* CHANGED: gap-5 -> gap-3, flex-wrap added */}
-                        <div className="flex flex-wrap gap-3">
-                            {sizes.map((size) => (
-                                <Link
-                                    onClick={() => setIsProductLoading(true)}
-                                    href={`${WEBSITE_PRODUCT_DETAILS(product.slug)}?color=${variant.color}&size=${size}`}
-                                    key={size}
-                                    className={`border py-1 px-3 rounded-lg cursor-pointer hover:bg-primary hover:text-white ${size === variant.size ? 'bg-primary text-white' : ''}`}
-                                >
-                                    {size}
-                                </Link>
-                            ))}
-                        </div>
-                    </div>
+                        {sizeChart && (
+                            <div className="mt-6 rounded border p-4">
+                                <h2 className="mb-3 text-lg font-semibold">{sizeChart.name}</h2>
+                                {sizeChart.type === 'image' && sizeChart.media?.secure_url ? (
+                                    <Image src={sizeChart.media.secure_url} width={600} height={400} alt={sizeChart.name} className="h-auto max-w-full" />
+                                ) : sizeChart.type === 'measurements' ? (
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full border-collapse text-sm">
+                                            <thead><tr>{sizeChart.columns.map((column) => <th key={column.key} className="border p-2 text-left">{column.label}</th>)}</tr></thead>
+                                            <tbody>{sizeChart.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.values.map((value, cellIndex) => <td key={cellIndex} className="border p-2">{value}</td>)}</tr>)}</tbody>
+                                        </table>
+                                    </div>
+                                ) : null}
+                            </div>
+                        )}
 
                     {/* <div className="mt-5">
   <p className="font-bold mb-2">Quantity</p>
@@ -269,6 +335,7 @@ const ProductDetails = ({ product, variant, colors, sizes, reviewCount }) => {
                                 type="button"
                                 text="Add To Cart"
                                 className="w-full rounded-full py-6 text-md cursor-pointer"
+                                disabled={!activeVariant}
                                 onClick={handleAddToCart}
                             />
                         ) : (

@@ -111,6 +111,7 @@ export async function GET(request) {
                     mrp: 1,
                     sellingPrice: 1,
                     discountPercentage: 1,
+                    status: 1,
                     category: "$categoryData.name",
                     // subCategory: 1, 
                     createdAt: 1,

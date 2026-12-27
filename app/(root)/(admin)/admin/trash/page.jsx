@@ -2,8 +2,9 @@
 import BreadCrumb from '@/components/Application/Admin/BreadCrumb';
 import DatatableWrapper from '@/components/Application/Admin/DatatableWrapper';
 import DeleteAction from '@/components/Application/Admin/DeleteAction';
+import RestoreAction from '@/components/Application/Admin/RestoreAction';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { DT_CATEGORY_COLUMN, DT_COUPON_COLUMN, DT_CUSTOMERS_COLUMN, DT_ORDER_COLUMN, DT_PRODUCT_COLUMN, DT_PRODUCT_VARIANT_COLUMN, DT_REVIEW_COLUMN } from '@/lib/column';
+import { DT_CATEGORY_COLUMN, DT_COUPON_COLUMN, DT_CUSTOMERS_COLUMN, DT_ORDER_COLUMN, DT_PRODUCT_COLUMN, DT_PRODUCT_VARIANT_COLUMN, DT_REVIEW_COLUMN, DT_SIZE_CHART_COLUMN } from '@/lib/column';
 import { columnConfig } from '@/lib/helperFunction';
 import { ADMIN_DASHBOARD, ADMIN_TRASH } from '@/routes/AdminPanelRoutes';
 import { useSearchParams } from 'next/navigation';
@@ -28,14 +29,24 @@ const TRASH_CONFIG = {
     columns: DT_PRODUCT_COLUMN,
     fetchUrl: '/api/product',
     exportUrl: '/api/product/export',
-    deleteUrl: '/api/product/delete'
+    deleteUrl: '/api/product/delete',
+    protected: true,
   },
   "product-variant": {
     title: 'Product Variant Trash',
     columns: DT_PRODUCT_VARIANT_COLUMN,
     fetchUrl: '/api/product-variant',
     exportUrl: '/api/product-variant/export',
-    deleteUrl: '/api/product-variant/delete'
+    deleteUrl: '/api/product-variant/delete',
+    protected: true,
+  },
+  "size-chart": {
+    title: 'Size Chart Trash',
+    columns: DT_SIZE_CHART_COLUMN,
+    fetchUrl: '/api/size-chart',
+    exportUrl: '/api/size-chart/export',
+    deleteUrl: '/api/size-chart/delete',
+    protected: true,
   },
   coupon: {
     title: 'Coupon Trash',
@@ -63,7 +74,8 @@ const TRASH_CONFIG = {
     columns: DT_ORDER_COLUMN,
     fetchUrl: '/api/orders',
     exportUrl: '/api/orders/export',
-    deleteUrl: '/api/orders/delete'
+    deleteUrl: '/api/orders/delete',
+    protected: true,
   },
 }
 
@@ -74,13 +86,18 @@ const Trash = () => {
 
     const config = TRASH_CONFIG[trashof]
 
-    const columns = useMemo(() => {
-        return columnConfig(config.columns, false, false, true)
-    }, [] )
+    const columns = useMemo(() => config ? columnConfig(config.columns, false, false, true) : [], [config])
 
     const action = useCallback((row, deleteType, handleDelete) => {
+        if (['product', 'product-variant', 'size-chart', 'orders'].includes(trashof)) {
+            return [<RestoreAction key="restore" handleDelete={handleDelete} row={row}/>]
+        }
         return [<DeleteAction key="delete" handleDelete={handleDelete} row={row} deleteType={deleteType}/>]
-    }, [])
+    }, [trashof])
+
+    if (!config) {
+        return <div className="p-6">Choose a valid trash category.</div>
+    }
 
   return (
     <div>
@@ -102,6 +119,7 @@ const Trash = () => {
             exportEndpoint={config.exportUrl}
             deleteEndpoint={config.deleteUrl}
             deleteType="PD"
+            allowPermanentDelete={!config.protected}
             createAction={action}
           />
         </CardContent>

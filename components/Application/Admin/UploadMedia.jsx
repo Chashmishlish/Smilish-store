@@ -31,7 +31,8 @@ const handleOnQueuesEnd = async (results) => {
                 throw new Error(mediaUploadResponse.message)
             }
 
-            queryClient.invalidateQueries(['media-dat'])
+            queryClient.invalidateQueries({ queryKey: ['media-data'] })
+            queryClient.invalidateQueries({ queryKey: ['MediaModel'] })
             showToast('success' , mediaUploadResponse.message)
 
         } catch (error) {
@@ -60,7 +61,7 @@ const handleOnQueuesEnd = async (results) => {
         }}
         >
         {({ open }) => (
-            <Button onClick={() => open()}>
+            <Button type="button" onClick={() => open()}>
             <FiPlus />
             Upload Media
             </Button>

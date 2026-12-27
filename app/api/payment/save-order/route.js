@@ -5,8 +5,10 @@ import { catchError, response } from "@/lib/helperFunction";
 import sendMail from "@/lib/sendMail";
 import { zSchema } from "@/lib/zodSchema";
 import OrderModel from '@/models/Order.model'
-import ProductModel from '@/models/Product.model'
 import ProductVariantModel from '@/models/ProductVariant.model'
+import CouponModel from '@/models/Coupon.model'
+import { getEffectiveVariantPrice } from '@/lib/productPricing'
+import { isVariantCombinationValid } from '@/lib/productSchemas'
 import { getPublicCategories } from '@/lib/categoryVisibility'
 import z from "zod";
 import mongoose from "mongoose";
@@ -18,16 +20,12 @@ try {
     await connectDB()
     const payload = await request.json();
   // Debug: Trace coupon fields in payload
-  console.log("📦 save-order payload: couponCode=", payload?.couponCode, " code=", payload?.code);
 
 // Product data schema
 const productSchema = z.object({
   productId: z.string().length(24, 'Invalid product id format'),
   variantId: z.string().length(24, 'Invalid variant id format'),
-  name: z.string().min(1),
-  qty: z.number().min(1),
-  mrp: z.number().optional(),
-  sellingPrice: z.number().nonnegative(),
+  qty: z.number().int().min(1),
 });
 
 // Form data schema
@@ -51,15 +49,15 @@ const orderSchema = zSchema
   })
   .extend({
     user_id: z.string().optional(),
-    subTotal: z.number().nonnegative(),
-    discount: z.number().nonnegative(),
-    couponDiscountAmount: z.number().nonnegative(),
+    subTotal: z.number().nonnegative().optional(),
+    discount: z.number().nonnegative().optional(),
+    couponDiscountAmount: z.number().nonnegative().optional(),
     couponCode: z.string().optional(),
     // Fallback support if client sends `code` instead of `couponCode`
     code: z.string().optional(),
-    totalAmount: z.number().nonnegative(),
+    totalAmount: z.number().nonnegative().optional(),
     order_id: z.string(),   // 🔥 yeh bhi add karo
-    products: z.array(productSchema),
+    products: z.array(productSchema).min(1).max(100),
   });
 
 // Validate payload
@@ -81,25 +79,21 @@ if (
   return response(false, 400, 'Invalid product or variant ID.')
 }
 
-const availableProducts = publicCategoryIds.length
-  ? await ProductModel.find({
-      _id: { $in: productIds },
-      deletedAt: null,
-      category: { $in: publicCategoryIds },
-    }).select('_id').lean()
-  : []
-const availableProductIds = new Set(availableProducts.map((product) => String(product._id)))
-if (availableProductIds.size !== productIds.length) {
-  return response(false, 409, 'One or more products are no longer available.')
-}
-
 const availableVariants = await ProductVariantModel.find({
   _id: { $in: variantIds },
-  product: { $in: [...availableProductIds] },
   deletedAt: null,
-}).select('_id product').lean()
+  $or: [{ status: 'published' }, { status: { $exists: false } }],
+}).populate({
+  path: 'product',
+  match: {
+    deletedAt: null,
+    category: { $in: publicCategoryIds },
+    $or: [{ status: 'published' }, { status: { $exists: false } }],
+  },
+}).lean()
 const variantProductById = new Map(
-  availableVariants.map((variant) => [String(variant._id), String(variant.product)])
+  availableVariants.filter((variant) => variant.product)
+    .map((variant) => [String(variant._id), String(variant.product._id)])
 )
 if (
   variantProductById.size !== variantIds.length ||
@@ -110,18 +104,50 @@ if (
   return response(false, 409, 'One or more product options are no longer available.')
 }
 
-// Debug validated coupon fields post-parse
-console.log("🔎 validated: couponCode=", validatedData?.couponCode, " code=", validatedData?.code);
-console.log("💡 Received userId:", validatedData.user_id);
-//  // ✅ Convert productId & variantId to ObjectId before saving
-//     const productsWithObjectId = validatedData.products.map(prod => ({
-//       productId: mongoose.Types.ObjectId(prod.productId),
-//       variantId: mongoose.Types.ObjectId(prod.variantId),
-//       name: prod.name,
-//       qty: prod.qty,
-//       mrp: prod.mrp || 0,
-//       sellingPrice: prod.sellingPrice
-//     }));
+const variantsById = new Map(availableVariants
+  .filter((variant) => variant.product)
+  .map((variant) => [String(variant._id), variant]))
+if (validatedData.products.some((item) => {
+  const variant = variantsById.get(item.variantId.toLowerCase())
+  return !isVariantCombinationValid(variant.product, variant)
+})) {
+  return response(false, 409, 'One or more product options are no longer available.')
+}
+const orderProducts = validatedData.products.map((item) => {
+  const variant = variantsById.get(item.variantId.toLowerCase())
+  const price = getEffectiveVariantPrice(variant.product, variant)
+  return {
+    productId: variant.product._id,
+    variantId: variant._id,
+    name: variant.product.name,
+    qty: item.qty,
+    mrp: price.mrp,
+    sellingPrice: price.sellingPrice,
+  }
+})
+const roundMoney = (value) => Math.round((value + Number.EPSILON) * 100) / 100
+const subTotal = roundMoney(orderProducts.reduce((total, item) => total + item.sellingPrice * item.qty, 0))
+const couponCode = validatedData.couponCode || validatedData.code || null
+let couponDiscountAmount = 0
+if (couponCode) {
+  const coupon = await CouponModel.findOne({
+    code: couponCode,
+    deletedAt: null,
+    validity: { $gte: new Date() },
+  }).lean()
+  if (!coupon) return response(false, 409, 'Coupon is invalid or expired.')
+  if (subTotal < Number(coupon.minimumShoppingAmount || 0)) {
+    return response(false, 409, `You need to shop at least Rs ${coupon.minimumShoppingAmount} to use this coupon.`)
+  }
+  const discountPercent = Number(coupon.discountPercent)
+  if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+    return response(false, 409, 'Coupon discount is invalid.')
+  }
+  couponDiscountAmount = roundMoney(subTotal * discountPercent / 100)
+}
+const deliveryCharges = subTotal >= 2000 ? 0 : 200
+const discount = 0
+const totalAmount = roundMoney(Math.max(0, subTotal - couponDiscountAmount + deliveryCharges))
 
 // Create new order
 const newOrder = await OrderModel.create({
@@ -142,45 +168,16 @@ const newOrder = await OrderModel.create({
   pincode: validatedData.pincode,
   landmark: validatedData.landmark,
  ordernote: validatedData.ordernote || '',
-   products: validatedData.products,
-  subTotal: validatedData.subTotal,
-  discount: validatedData.discount,
-  couponDiscountAmount: validatedData.couponDiscountAmount,
-  couponCode: (
-    validatedData?.couponCode ??
-    validatedData?.code ??
-    payload?.couponCode ??
-    payload?.code ??
-    null
-  ),
-  totalAmount: validatedData.totalAmount,
+   products: orderProducts,
+  subTotal,
+  discount,
+  couponDiscountAmount,
+  couponCode,
+  totalAmount,
   order_id: validatedData.order_id,
   paymentMethod: validatedData.paymentMethod,
   status: 'pending',
 });
-
-// Debug: Confirm what got saved for coupon fields
-try {
-  console.log("✅ order saved: order_id=", newOrder?.order_id, " couponCode=", newOrder?.couponCode, " couponDiscountAmount=", newOrder?.couponDiscountAmount);
-} catch (_) {}
-
-// If couponCode still missing on the document instance, force-set it and verify
-try {
-  const desiredCode = (
-    validatedData?.couponCode ??
-    validatedData?.code ??
-    payload?.couponCode ??
-    payload?.code ??
-    null
-  )
-  if (!newOrder?.couponCode && desiredCode) {
-    await OrderModel.updateOne({ _id: newOrder._id }, { $set: { couponCode: desiredCode } })
-    const verify = await OrderModel.findById(newOrder._id).select('order_id couponCode couponDiscountAmount').lean()
-    console.log('🛠️ couponCode backfilled:', verify)
-  }
-} catch (e) {
-  console.log('⚠️ couponCode backfill error:', e?.message)
-}
 
  // Send order confirmation email
     try {

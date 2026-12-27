@@ -2,6 +2,8 @@ import { connectDB } from '@/lib/databaseConnection';
 import { catchError, response } from '@/lib/helperFunction';
 import { getPublicCategories } from '@/lib/categoryVisibility';
 import ProductVariantModel from '@/models/ProductVariant.model';
+import { getEffectiveVariantPrice } from '@/lib/productPricing';
+import { isVariantCombinationValid } from '@/lib/productSchemas';
 
 export async function POST(request) {
   try {
@@ -30,18 +32,21 @@ export async function POST(request) {
         const variant = await ProductVariantModel.findOne({
           _id: cartItem.variantId,
           deletedAt: null,
+          $or: [{ status: 'published' }, { status: { $exists: false } }],
         })
           .populate({
             path: 'product',
             match: {
               deletedAt: null,
               category: { $in: categoryIds },
+              $or: [{ status: 'published' }, { status: { $exists: false } }],
             },
           })
           .populate('media', 'secure_url')
           .lean();
 
-        if (!variant?.product) return null;
+        if (!variant?.product || !isVariantCombinationValid(variant.product, variant)) return null;
+        const price = getEffectiveVariantPrice(variant.product, variant)
 
         return {
           productId: variant.product._id,
@@ -50,8 +55,10 @@ export async function POST(request) {
           url: variant.product.slug,
           size: variant.size,
           color: variant.color,
-          mrp: variant.mrp,
-          sellingPrice: variant.sellingPrice,
+          optionValues: variant.optionValues || [],
+          mrp: price.mrp,
+          sellingPrice: price.sellingPrice,
+          discountPercentage: price.discountPercentage,
           media: variant?.media?.[0]?.secure_url || null,
           qty: cartItem.qty, // qty frontend se preserve karo
         };

@@ -2,6 +2,7 @@ import { connectDB } from "@/lib/databaseConnection"
 import { catchError, response } from "@/lib/helperFunction"
 import ProductModel from "@/models/Product.model";
 import { getPublicCategories, getPublicCategoryDescendantIds } from "@/lib/categoryVisibility";
+import { calculateProductPrice, getEffectiveVariantPrice } from "@/lib/productPricing";
 
 export async function GET(request) {
     try {
@@ -58,6 +59,7 @@ export async function GET(request) {
         let matchStage = {
             deletedAt: null,
             category: { $in: categoryIds },
+            $or: [{ status: 'published' }, { status: { $exists: false } }],
         }
 
         if (search) {
@@ -87,6 +89,7 @@ export async function GET(request) {
                             cond: {
                                 $and: [
                                     { $eq: ["$$variant.deletedAt", null] },
+                                    { $eq: [{ $ifNull: ["$$variant.status", "published"] }, "published"] },
                                     size ? { $in: ["$$variant.size", size.split(',')] } : { $literal: true },
                                     color ? { $in: ["$$variant.color", color.split(',')] } : { $literal: true },
                                     hasMinPrice ? { $gte: ["$$variant.sellingPrice", minPrice] } : { $literal: true },
@@ -119,6 +122,10 @@ export async function GET(request) {
                     mrp: 1,
                     sellingPrice: 1,
                     discountPercentage: 1,
+                    discountType: 1,
+                    discountValue: 1,
+                    discountStartsAt: 1,
+                    discountEndsAt: 1,
                     media: {
                         _id: 1,
                         secure_url: 1,
@@ -127,9 +134,15 @@ export async function GET(request) {
                     variants: {
                         color: 1,
                         size: 1,
+                        optionValues: 1,
+                        priceOverride: 1,
                         mrp: 1,
                         sellingPrice: 1,
                         discountPercentage: 1,
+                        discountType: 1,
+                        discountValue: 1,
+                        discountStartsAt: 1,
+                        discountEndsAt: 1,
                     }
 
                 }
@@ -145,7 +158,16 @@ export async function GET(request) {
             products.pop(); // remove extra item
         }
 
-return response(true, 200, 'Product data found.', { products, nextPage });
+const pricedProducts = products.map((product) => ({
+    ...product,
+    ...(product.discountType ? calculateProductPrice(product) : {}),
+    variants: product.variants.map((variant) => ({
+        ...variant,
+        ...getEffectiveVariantPrice(product, variant),
+    })),
+}))
+
+return response(true, 200, 'Product data found.', { products: pricedProducts, nextPage });
 
 
     } catch (error) {
