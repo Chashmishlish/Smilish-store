@@ -13,6 +13,7 @@ import MediaModel from '@/components/Application/Admin/MediaModel'
 import UploadMedia from '@/components/Application/Admin/UploadMedia'
 import useFetch from '@/hooks/useFetch'
 import { showToast } from '@/lib/showToast'
+import { API_REQUEST_TIMEOUT_MS, getApiErrorMessage } from '@/lib/apiRequest'
 import { ADMIN_DASHBOARD, ADMIN_SIZE_CHART_SHOW } from '@/routes/AdminPanelRoutes'
 
 const makeKey = (label) => label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -21,7 +22,7 @@ const SizeChartEditor = ({ chartId }) => {
   const router = useRouter()
   const queryClient = useQueryClient()
   const isEdit = Boolean(chartId)
-  const { data: chartResponse, loading } = useFetch(isEdit ? `/api/size-chart/get/${chartId}` : null)
+  const { data: chartResponse, loading, error: chartError } = useFetch(isEdit ? `/api/size-chart/get/${chartId}` : null)
   const [name, setName] = useState('')
   const [type, setType] = useState('image')
   const [columns, setColumns] = useState([])
@@ -74,19 +75,20 @@ const SizeChartEditor = ({ chartId }) => {
         rows: type === 'measurements' ? rows : [],
       }
       const { data } = isEdit
-        ? await axios.put('/api/size-chart/update', payload)
-        : await axios.post('/api/size-chart', payload)
+        ? await axios.put('/api/size-chart/update', payload, { timeout: API_REQUEST_TIMEOUT_MS })
+        : await axios.post('/api/size-chart', payload, { timeout: API_REQUEST_TIMEOUT_MS })
       if (!data.success) throw new Error(data.message)
       showToast('success', data.message)
       router.push(ADMIN_SIZE_CHART_SHOW)
     } catch (error) {
-      showToast('error', error.response?.data?.message || error.message)
+      showToast('error', getApiErrorMessage(error, 'Unable to save size chart.'))
     } finally {
       setSaving(false)
     }
   }
 
   if (loading) return <div className="p-6">Loading size chart…</div>
+  if (isEdit && chartError) return <div className="p-6 text-destructive" role="alert">{chartError}</div>
 
   return (
     <div>

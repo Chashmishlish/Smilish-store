@@ -9,6 +9,7 @@ import { calculateProductPrice } from "@/lib/productPricing";
 import { isVariantCombinationValid } from "@/lib/productSchemas";
 import MediaModel from "@/models/Media.model";
 import SizeChartModel from "@/models/SizeChart.model";
+import ProductTypeModel from "@/models/ProductType.model";
 
 export async function PUT(request) {
   try {
@@ -48,6 +49,19 @@ export async function PUT(request) {
     if (!getProduct) {
       return response(false, 404, "Data not found.");
     }
+    const existingProductType = getProduct.productType || "custom";
+    const productTypeChanged = validatedData.productType !== existingProductType;
+    if (productTypeChanged) {
+      const managedType = await ProductTypeModel.exists({
+        slug: validatedData.productType,
+        status: "published",
+        isVisible: true,
+        deletedAt: null,
+      });
+      if (!managedType) {
+        return response(false, 400, "Choose a published, visible product type.");
+      }
+    }
     const storedOptionGroups = (getProduct.optionGroups || []).map((group) => ({
       key: group.key,
       label: group.label,
@@ -79,7 +93,9 @@ export async function PUT(request) {
     getProduct.category = validatedData.category;
     // getProduct.subCategory = validatedData.subCategory;
     Object.assign(getProduct, price);
-    getProduct.productType = validatedData.productType;
+    if (getProduct.productType || productTypeChanged) {
+      getProduct.productType = validatedData.productType;
+    }
     getProduct.optionGroups = validatedData.optionGroups;
     getProduct.sizeChart = validatedData.sizeChart || undefined;
     getProduct.status = validatedData.status;

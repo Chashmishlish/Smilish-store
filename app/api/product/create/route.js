@@ -8,6 +8,7 @@ import { productInputSchema } from "@/lib/productSchemas"
 import { calculateProductPrice } from "@/lib/productPricing"
 import MediaModel from "@/models/Media.model"
 import SizeChartModel from "@/models/SizeChart.model"
+import ProductTypeModel from "@/models/ProductType.model"
 
 export async function POST(request) {
   try {
@@ -16,7 +17,6 @@ export async function POST(request) {
       return response(false, 403, 'Unauthorized.')
     }
 
-    await connectDB()
     const payload = await request.json()
 
     const validate = productInputSchema.safeParse(payload)
@@ -28,6 +28,18 @@ export async function POST(request) {
     if (productData.status === 'published') {
       return response(false, 409, 'Save the product as a draft, add its variants, then publish it.')
     }
+
+    await connectDB()
+    const managedType = await ProductTypeModel.exists({
+      slug: productData.productType,
+      status: 'published',
+      isVisible: true,
+      deletedAt: null,
+    })
+    if (!managedType) {
+      return response(false, 400, 'Choose a published, visible product type.')
+    }
+
     const mediaCount = await MediaModel.countDocuments({ _id: { $in: productData.media } })
     if (mediaCount !== productData.media.length) {
       return response(false, 400, 'One or more product images are unavailable.')
@@ -58,7 +70,7 @@ export async function POST(request) {
     })
 
     await newProduct.save()
-    return response(true, 200, 'Product added successfully.')
+    return response(true, 201, 'Product added successfully.', { _id: newProduct._id })
 
   } catch (error) {
     return catchError(error)

@@ -57,7 +57,6 @@ export async function POST(request) {
       return response(false, 403, 'Unauthorized.')
     }
 
-    await connectDB()
     const payload = await request.json()
 
     const rawVariants = Array.isArray(payload?.variants) ? payload.variants : [payload]
@@ -74,6 +73,7 @@ export async function POST(request) {
     }
 
     const variants = validate.data
+    await connectDB()
     const productIds = [...new Set(variants.map((variant) => variant.product))]
     if (productIds.length !== 1) {
       return response(false, 400, 'All variants in one save must belong to the same product.')

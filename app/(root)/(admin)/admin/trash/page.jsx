@@ -4,7 +4,7 @@ import DatatableWrapper from '@/components/Application/Admin/DatatableWrapper';
 import DeleteAction from '@/components/Application/Admin/DeleteAction';
 import RestoreAction from '@/components/Application/Admin/RestoreAction';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { DT_CATEGORY_COLUMN, DT_COUPON_COLUMN, DT_CUSTOMERS_COLUMN, DT_ORDER_COLUMN, DT_PRODUCT_COLUMN, DT_PRODUCT_VARIANT_COLUMN, DT_REVIEW_COLUMN, DT_SIZE_CHART_COLUMN } from '@/lib/column';
+import { DT_CATEGORY_COLUMN, DT_COUPON_COLUMN, DT_CUSTOMERS_COLUMN, DT_ORDER_COLUMN, DT_PRODUCT_COLUMN, DT_PRODUCT_VARIANT_COLUMN, DT_PRODUCT_TYPE_COLUMN, DT_REVIEW_COLUMN, DT_SIZE_CHART_COLUMN } from '@/lib/column';
 import { columnConfig } from '@/lib/helperFunction';
 import { ADMIN_DASHBOARD, ADMIN_TRASH } from '@/routes/AdminPanelRoutes';
 import { useSearchParams } from 'next/navigation';
@@ -48,6 +48,14 @@ const TRASH_CONFIG = {
     deleteUrl: '/api/size-chart/delete',
     protected: true,
   },
+  "product-type": {
+    title: 'Product Type Trash',
+    columns: DT_PRODUCT_TYPE_COLUMN,
+    fetchUrl: '/api/product-type',
+    exportUrl: '/api/product-type/export',
+    deleteUrl: '/api/product-type/delete',
+    protected: true,
+  },
   coupon: {
     title: 'Coupon Trash',
     columns: DT_COUPON_COLUMN,
@@ -89,7 +97,7 @@ const Trash = () => {
     const columns = useMemo(() => config ? columnConfig(config.columns, false, false, true) : [], [config])
 
     const action = useCallback((row, deleteType, handleDelete) => {
-        if (['product', 'product-variant', 'size-chart', 'orders'].includes(trashof)) {
+        if (['product', 'product-variant', 'size-chart', 'product-type', 'orders'].includes(trashof)) {
             return [<RestoreAction key="restore" handleDelete={handleDelete} row={row}/>]
         }
         return [<DeleteAction key="delete" handleDelete={handleDelete} row={row} deleteType={deleteType}/>]

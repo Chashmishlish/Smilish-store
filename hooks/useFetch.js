@@ -2,6 +2,7 @@
 
 import {useState, useMemo, useEffect} from 'react'
 import axios from 'axios'
+import { API_REQUEST_TIMEOUT_MS, getApiErrorMessage } from '@/lib/apiRequest'
 // app / (root) / (admin) / admin / media / edit / [id] / page.jsx
 const useFetch = (url, method = "GET", options = {}) => {
     const [data, setData] = useState(null)
@@ -32,7 +33,8 @@ const useFetch = (url, method = "GET", options = {}) => {
                 const { data: response } = await axios({
                     url,
                     method,
-                    ...requestOptions
+                    ...requestOptions,
+                    timeout: requestOptions.timeout ?? API_REQUEST_TIMEOUT_MS,
                     // ...(requestOptions)
                 })
                 if (!response.success) {
@@ -40,7 +42,7 @@ const useFetch = (url, method = "GET", options = {}) => {
                 }
                 setData(response)
             } catch (error) {
-                setError(error.message)
+                setError(getApiErrorMessage(error))
             } finally {
                 setLoading(false)
             }

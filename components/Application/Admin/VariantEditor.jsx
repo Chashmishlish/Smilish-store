@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import axios from 'axios'
 import Image from 'next/image'
 import BreadCrumb from '@/components/Application/Admin/BreadCrumb'
@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import ButtonLoading from '@/components/Application/ButtonLoading'
 import useFetch from '@/hooks/useFetch'
 import { showToast } from '@/lib/showToast'
+import { API_REQUEST_TIMEOUT_MS, getApiErrorMessage } from '@/lib/apiRequest'
 import { ADMIN_DASHBOARD, ADMIN_PRODUCT_VARIANT_SHOW } from '@/routes/AdminPanelRoutes'
 
 const createSku = (product, optionValues, index) => {
@@ -46,13 +47,16 @@ const makeRow = (product, index = 0, optionValues = []) => ({
 
 const VariantEditor = ({ variantId }) => {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const isEdit = Boolean(variantId)
+  const presetProductId = searchParams.get('product')
+  const publishProductAfterVariant = searchParams.get('publishProduct') === 'true'
   const [productId, setProductId] = useState('')
   const [rows, setRows] = useState([makeRow(null)])
   const [loading, setLoading] = useState(false)
   const [mediaRow, setMediaRow] = useState(null)
   const [mediaOpen, setMediaOpen] = useState(false)
-  const { data: productResponse } = useFetch('/api/product/options')
+  const { data: productResponse, loading: productsLoading, error: productsError } = useFetch('/api/product/options')
   const { data: variantResponse, loading: variantLoading } = useFetch(
     isEdit ? `/api/product-variant/get/${variantId}` : null
   )
@@ -86,6 +90,14 @@ const VariantEditor = ({ variantId }) => {
       media: (variant.media || []).map((media) => media._id),
     }])
   }, [variantResponse])
+
+  useEffect(() => {
+    if (isEdit || productsLoading || productsError || !presetProductId) return
+    if (products.some((product) => product._id === presetProductId)) {
+      setProductId(presetProductId)
+      setRows([makeRow(products.find((product) => product._id === presetProductId))])
+    }
+  }, [isEdit, presetProductId, products, productsError, productsLoading])
 
   useEffect(() => {
     if (!productId || rows.length !== 1 || rows[0]._id) return
@@ -149,13 +161,28 @@ const VariantEditor = ({ variantId }) => {
         } : {}),
       }))
       const { data } = isEdit
-        ? await axios.put('/api/product-variant/update', payloadRows[0])
-        : await axios.post('/api/product-variant/create', { variants: payloadRows })
+        ? await axios.put('/api/product-variant/update', payloadRows[0], { timeout: API_REQUEST_TIMEOUT_MS })
+        : await axios.post('/api/product-variant/create', { variants: payloadRows }, { timeout: API_REQUEST_TIMEOUT_MS })
       if (!data.success) throw new Error(data.message)
-      showToast('success', data.message)
+      if (!isEdit && publishProductAfterVariant && status === 'published') {
+        try {
+          const { data: publishResponse } = await axios.put('/api/product/status', {
+            ids: [productId],
+            status: 'published',
+          }, { timeout: API_REQUEST_TIMEOUT_MS })
+          if (!publishResponse.success) throw new Error(publishResponse.message)
+          showToast('success', 'Variant and product published.')
+        } catch (publishError) {
+          showToast('error', `Variant saved, but the product remains a draft: ${getApiErrorMessage(publishError, 'Unable to publish product.')}`)
+          router.push(ADMIN_PRODUCT_VARIANT_SHOW)
+          return
+        }
+      } else {
+        showToast('success', data.message)
+      }
       router.push(ADMIN_PRODUCT_VARIANT_SHOW)
     } catch (error) {
-      showToast('error', error.response?.data?.message || error.message)
+      showToast('error', getApiErrorMessage(error, 'Unable to save variants.'))
     } finally {
       setLoading(false)
     }
@@ -189,7 +216,20 @@ const VariantEditor = ({ variantId }) => {
               isMulti={false}
               placeholder="Select a product"
             />
+            {productsLoading && <p className="mt-2 text-sm text-muted-foreground" role="status">Loading products…</p>}
+            {productsError && <p className="mt-2 text-sm text-destructive" role="alert">{productsError}</p>}
+            {!productsLoading && !productsError && products.length === 0 && (
+              <p className="mt-2 text-sm text-muted-foreground">Add a product before creating variants.</p>
+            )}
           </div>
+          {!productId && !productsLoading && !productsError && products.length > 0 && (
+            <p className="text-sm text-muted-foreground">Select a product to configure its variants.</p>
+          )}
+          {productId && !selectedProduct && !productsLoading && (
+            <p className="text-sm text-destructive" role="alert">The selected product is no longer available. Choose another product.</p>
+          )}
+          {selectedProduct && (
+            <>
           {!!optionGroups.length && !isEdit && (
             <Button type="button" variant="outline" onClick={generateCombinations}>Generate all combinations</Button>
           )}
@@ -214,7 +254,10 @@ const VariantEditor = ({ variantId }) => {
                           onChange={(event) => {
                             const nextOptions = row.optionValues.filter((item) => item.key !== group.key)
                             if (event.target.value) nextOptions.push({ key: group.key, label: group.label, value: event.target.value })
-                            updateRow(index, { optionValues: nextOptions })
+                            updateRow(index, {
+                              optionValues: nextOptions,
+                              sku: createSku(selectedProduct, nextOptions, index),
+                            })
                           }}
                         >
                           <option value="">Select {group.label}</option>
@@ -278,6 +321,8 @@ const VariantEditor = ({ variantId }) => {
             <ButtonLoading loading={loading} type="button" text="Save as draft" onClick={() => submit('draft')} />
             <ButtonLoading loading={loading} type="button" text="Publish variants" onClick={() => submit('published')} />
           </div>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>

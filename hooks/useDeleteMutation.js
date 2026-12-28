@@ -1,6 +1,7 @@
 import { showToast } from "@/lib/showToast"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import axios from "axios"
+import { API_REQUEST_TIMEOUT_MS, getApiErrorMessage } from "@/lib/apiRequest"
 
 
 const useDeleteMutation = (queryKey, deleteEndpoint) => {
@@ -11,7 +12,8 @@ const useDeleteMutation = (queryKey, deleteEndpoint) => {
             const {data : response} = await axios({
                 url: deleteEndpoint,
                 method: deleteType === 'PD' ? "DELETE" : "PUT", 
-                data: {ids, deleteType}
+                data: {ids, deleteType},
+                timeout: API_REQUEST_TIMEOUT_MS,
             })
             if(!response.success){
                 throw new Error (response.message)
@@ -23,7 +25,7 @@ const useDeleteMutation = (queryKey, deleteEndpoint) => {
             queryClient.invalidateQueries([queryKey])
         },
         onError: (error) => {
-            showToast('error' , error.message )
+            showToast('error', getApiErrorMessage(error))
         }
     })
 }

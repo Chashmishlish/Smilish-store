@@ -20,6 +20,7 @@ import ButtonLoading from '../ButtonLoading'
 import SaveAltIcon from '@mui/icons-material/SaveAlt'
 import { showToast } from '@/lib/showToast'
 import { download, generateCsv, mkConfig } from 'export-to-csv'
+import { API_REQUEST_TIMEOUT_MS, getApiErrorMessage } from '@/lib/apiRequest'
 
 const Datatable = ({
   queryKey,
@@ -115,7 +116,7 @@ const Datatable = ({
             rowData = selectedRows.map(row => row.original)
         } else {
             // fetch all rows from backend (generic endpoint)
-            const { data: response } = await axios.get(exportEndpoint)
+            const { data: response } = await axios.get(exportEndpoint, { timeout: API_REQUEST_TIMEOUT_MS })
 
             // safe fallback
             rowData = response?.data || []
@@ -141,6 +142,7 @@ const Datatable = ({
   const {
     data: { data = [], meta } = {},
     isError,
+    error,
     isRefetching,
     isLoading
   } = useQuery({
@@ -154,9 +156,10 @@ const Datatable = ({
       url.searchParams.set('sorting', JSON.stringify(sorting ?? []))
       url.searchParams.set('deleteType', deleteType)
 
-      const { data: response } = await axios.get(url.href)
+      const { data: response } = await axios.get(url.href, { timeout: API_REQUEST_TIMEOUT_MS })
       return response
     },
+    retry: false,
     placeholderData: keepPreviousData
   })
 
@@ -183,7 +186,7 @@ const Datatable = ({
     manualSorting: true,
 
     muiToolbarAlertBannerProps: isError
-      ? { color: 'error', children: 'Error loading data' }
+      ? { color: 'error', children: getApiErrorMessage(error, 'Error loading data') }
       : undefined,
 
     onColumnFiltersChange: setColumnFilters,

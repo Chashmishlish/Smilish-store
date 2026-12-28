@@ -9,11 +9,14 @@ import ModalMediaBlock from './ModalMediaBlock'
 import { showToast } from '@/lib/showToast'
 import ButtonLoading from '../ButtonLoading'
 import { isVideoMediaUrl } from '@/lib/media'
+import { API_REQUEST_TIMEOUT_MS, getApiErrorMessage } from '@/lib/apiRequest'
 const MediaModel = ({ open, setOpen, selectedMedia, setSelectedMedia, isMultiple, imageOnly = false }) => {
 
   const [previouslySelected, setPreviouslySelected] = useState([])
   const fetchMedia = async (page) => {
-    const { data: response } = await axios.get(`/api/media?page=${page}&&limit=18&&deleteType=SD`)
+    const { data: response } = await axios.get(`/api/media?page=${page}&&limit=18&&deleteType=SD`, {
+      timeout: API_REQUEST_TIMEOUT_MS,
+    })
     return response
   }
 
@@ -22,6 +25,8 @@ const MediaModel = ({ open, setOpen, selectedMedia, setSelectedMedia, isMultiple
     queryFn: async ({ pageParam }) => await fetchMedia(pageParam),
     placeholderData: keepPreviousData,
     initialPageParam: 0,
+    enabled: open,
+    retry: false,
     getNextPageParam: (lastPage, pages) => {
       const nextPage = pages.length
       return lastPage.hasMore ? nextPage : undefined
@@ -73,7 +78,7 @@ const MediaModel = ({ open, setOpen, selectedMedia, setSelectedMedia, isMultiple
               isError ?
                 <div className='size-full flex justify-center items-center '>
                   <span className='text-red-500' >
-                    {error.message}
+                    {getApiErrorMessage(error)}
                   </span>
                 </div>
                 :

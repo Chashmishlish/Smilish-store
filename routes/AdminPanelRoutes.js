@@ -30,6 +30,11 @@ export const ADMIN_SIZE_CHART_SHOW = '/admin/size-chart'
 export const ADMIN_SIZE_CHART_ADD = '/admin/size-chart/add'
 export const ADMIN_SIZE_CHART_EDIT = (id) => id ? `/admin/size-chart/edit/${id}` : ''
 
+// Product type routes
+export const ADMIN_PRODUCT_TYPE_SHOW = '/admin/product-type'
+export const ADMIN_PRODUCT_TYPE_ADD = '/admin/product-type/add'
+export const ADMIN_PRODUCT_TYPE_EDIT = (id) => id ? `/admin/product-type/edit/${id}` : ''
+
 // Coupon routes
 export const ADMIN_COUPON_ADD = '/admin/coupon/add'
 export const ADMIN_COUPON_SHOW = '/admin/coupon'

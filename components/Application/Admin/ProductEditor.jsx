@@ -20,7 +20,9 @@ import useFetch from '@/hooks/useFetch'
 import { showToast } from '@/lib/showToast'
 import { calculateProductPrice } from '@/lib/productPricing'
 import { productInputSchema } from '@/lib/productSchemas'
-import { ADMIN_DASHBOARD, ADMIN_PRODUCT_SHOW } from '@/routes/AdminPanelRoutes'
+import { API_REQUEST_TIMEOUT_MS, getApiErrorMessage } from '@/lib/apiRequest'
+import { buildCategoryOptions } from '@/lib/categoryTree'
+import { ADMIN_DASHBOARD, ADMIN_PRODUCT_SHOW, ADMIN_PRODUCT_VARIANT_ADD } from '@/routes/AdminPanelRoutes'
 
 const toLocalDateTime = (value) => {
   if (!value) return ''
@@ -34,9 +36,10 @@ const ProductEditor = ({ productId }) => {
   const [loading, setLoading] = useState(false)
   const [mediaOpen, setMediaOpen] = useState(false)
   const [selectedMedia, setSelectedMedia] = useState([])
-  const { data: categoryResponse } = useFetch('/api/category?deleteType=SD&size=1000')
-  const { data: chartResponse } = useFetch('/api/size-chart?size=100')
-  const { data: productResponse, loading: productLoading } = useFetch(
+  const { data: categoryResponse, loading: categoryLoading, error: categoryError } = useFetch('/api/category?deleteType=SD&size=1000')
+  const { data: chartResponse, loading: chartLoading, error: chartError } = useFetch('/api/size-chart?size=100')
+  const { data: productTypeResponse, loading: productTypeLoading, error: productTypeError } = useFetch('/api/product-type/options')
+  const { data: productResponse, loading: productLoading, error: productError } = useFetch(
     isEdit ? `/api/product/get/${productId}` : null
   )
 
@@ -54,7 +57,7 @@ const ProductEditor = ({ productId }) => {
       discountValue: 0,
       discountStartsAt: '',
       discountEndsAt: '',
-      productType: 'stitched',
+      productType: '',
       optionGroups: [],
       sizeChart: null,
       status: 'draft',
@@ -69,11 +72,20 @@ const ProductEditor = ({ productId }) => {
   const discountEndsAt = useWatch({ control: form.control, name: 'discountEndsAt' })
   const sellingPrice = useWatch({ control: form.control, name: 'sellingPrice' })
   const optionGroups = useWatch({ control: form.control, name: 'optionGroups' }) || []
+  const selectedProductType = useWatch({ control: form.control, name: 'productType' })
   const selectedChartId = useWatch({ control: form.control, name: 'sizeChart' })
-  const categoryOptions = useMemo(() => (categoryResponse?.data || []).map((category) => ({
-    label: category.name,
-    value: category._id,
-  })), [categoryResponse])
+  const categoryOptions = useMemo(
+    () => buildCategoryOptions(categoryResponse?.data || []),
+    [categoryResponse]
+  )
+  const managedProductTypes = productTypeResponse?.data || []
+  const productTypeOptions = useMemo(() => {
+    const options = managedProductTypes.map((type) => ({ label: type.name, value: type.slug }))
+    if (isEdit && selectedProductType && !options.some((type) => type.value === selectedProductType)) {
+      options.push({ label: `${selectedProductType} (existing)`, value: selectedProductType })
+    }
+    return options
+  }, [isEdit, managedProductTypes, selectedProductType])
   const chartOptions = useMemo(() => [
     { label: 'No size chart', value: '' },
     ...(chartResponse?.data || [])
@@ -133,6 +145,11 @@ const ProductEditor = ({ productId }) => {
   }, [form, productResponse])
 
   useEffect(() => {
+    if (isEdit || productTypeLoading || productTypeError || form.getValues('productType')) return
+    if (managedProductTypes.length) form.setValue('productType', managedProductTypes[0].slug)
+  }, [form, isEdit, managedProductTypes, productTypeError, productTypeLoading])
+
+  useEffect(() => {
     if (!isEdit || discountType === 'manual') return
     form.setValue('sellingPrice', computedPrice.sellingPrice, { shouldValidate: false })
   }, [computedPrice.sellingPrice, discountType, form, isEdit])
@@ -145,24 +162,34 @@ const ProductEditor = ({ productId }) => {
   const submit = async (values, status) => {
     setLoading(true)
     try {
+      const savedStatus = !isEdit && status === 'published' ? 'draft' : status
       const payload = {
         ...values,
-        status,
+        status: savedStatus,
         sizeChart: values.sizeChart || null,
         media: selectedMedia.map((item) => item._id),
         ...(discountType !== 'manual' ? { sellingPrice: computedPrice.sellingPrice } : {}),
       }
       const { data } = isEdit
-        ? await axios.put('/api/product/update', payload)
-        : await axios.post('/api/product/create', payload)
+        ? await axios.put('/api/product/update', payload, { timeout: API_REQUEST_TIMEOUT_MS })
+        : await axios.post('/api/product/create', payload, { timeout: API_REQUEST_TIMEOUT_MS })
       if (!data.success) throw new Error(data.message || 'Unable to save product.')
-      form.setValue('status', status)
-      showToast('success', data.message)
+      form.setValue('status', savedStatus)
       if (!isEdit) {
-        router.push(ADMIN_PRODUCT_SHOW)
+        if (status === 'published') {
+          const createdProductId = data.data?._id
+          if (!createdProductId) throw new Error('Product was saved, but its ID was not returned. Add a variant from the product list to publish it.')
+          showToast('success', 'Product saved as draft. Add and publish a variant to finish publishing it.')
+          router.push(`${ADMIN_PRODUCT_VARIANT_ADD}?product=${encodeURIComponent(createdProductId)}&publishProduct=true`)
+        } else {
+          showToast('success', data.message)
+          router.push(ADMIN_PRODUCT_SHOW)
+        }
+      } else {
+        showToast('success', data.message)
       }
     } catch (error) {
-      showToast('error', error.response?.data?.message || error.message)
+      showToast('error', getApiErrorMessage(error, 'Unable to save product.'))
     } finally {
       setLoading(false)
     }
@@ -177,6 +204,7 @@ const ProductEditor = ({ productId }) => {
   }
 
   if (productLoading) return <div className="p-6">Loading product…</div>
+  if (isEdit && productError) return <div className="p-6 text-destructive" role="alert">{productError}</div>
 
   return (
     <div>
@@ -200,24 +228,34 @@ const ProductEditor = ({ productId }) => {
                   <FormItem><FormLabel>Slug</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="category" render={({ field }) => (
-                  <FormItem><FormLabel>Category</FormLabel><FormControl><Select options={categoryOptions} selected={field.value} setSelected={field.onChange} isMulti={false} /></FormControl><FormMessage /></FormItem>
+                  <FormItem>
+                    <FormLabel>Category</FormLabel>
+                    <FormControl><Select options={categoryOptions} selected={field.value} setSelected={field.onChange} isMulti={false} /></FormControl>
+                    <FormMessage>{categoryError || (categoryLoading ? 'Loading categories…' : categoryOptions.length ? undefined : 'Create a category before adding products.')}</FormMessage>
+                  </FormItem>
                 )} />
                 <FormField control={form.control} name="productType" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Product type</FormLabel>
                     <FormControl>
-                      <select className="h-10 w-full rounded-md border bg-background px-3" {...field}>
-                        <option value="stitched">Stitched clothing</option>
-                        <option value="unstitched">Unstitched clothing</option>
-                        <option value="one-size">One size</option>
-                        <option value="custom">Custom options</option>
+                      <select
+                        className="h-10 w-full rounded-md border bg-background px-3"
+                        {...field}
+                        disabled={productTypeLoading || Boolean(productTypeError) || !productTypeOptions.length}
+                      >
+                        <option value="">Select a product type</option>
+                        {productTypeOptions.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
                       </select>
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage>{productTypeError || (productTypeLoading ? 'Loading product types…' : !productTypeOptions.length ? 'Create and publish a product type before adding products.' : undefined)}</FormMessage>
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="sizeChart" render={({ field }) => (
-                  <FormItem><FormLabel>Size chart</FormLabel><FormControl><Select options={chartOptions} selected={field.value || ''} setSelected={(value) => field.onChange(value || null)} isMulti={false} /></FormControl><FormMessage /></FormItem>
+                  <FormItem>
+                    <FormLabel>Size chart</FormLabel>
+                    <FormControl><Select options={chartOptions} selected={field.value || ''} setSelected={(value) => field.onChange(value || null)} isMulti={false} /></FormControl>
+                    <FormMessage>{chartError || (chartLoading ? 'Loading size charts…' : undefined)}</FormMessage>
+                  </FormItem>
                 )} />
                 <FormField control={form.control} name="mrp" render={({ field }) => (
                   <FormItem><FormLabel>Regular price (PKR)</FormLabel><FormControl><Input type="number" min="0" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
@@ -284,8 +322,8 @@ const ProductEditor = ({ productId }) => {
                 </div>
               </div>
               <div className="flex flex-wrap gap-3">
-                <ButtonLoading loading={loading} type="button" text="Save Draft" onClick={() => handleSubmitStatus('draft')} />
-                {isEdit && <ButtonLoading loading={loading} type="button" text="Publish" onClick={() => handleSubmitStatus('published')} />}
+                <ButtonLoading loading={loading} disabled={productTypeLoading || Boolean(productTypeError) || !productTypeOptions.length} type="button" text="Save as Draft" onClick={() => handleSubmitStatus('draft')} />
+                <ButtonLoading loading={loading} disabled={productTypeLoading || Boolean(productTypeError) || !productTypeOptions.length} type="button" text="Publish" onClick={() => handleSubmitStatus('published')} />
                 {isEdit && (
                   <Button type="button" variant="outline" disabled={loading} onClick={() => handleSubmitStatus('archived')}>
                     Archive
