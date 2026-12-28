@@ -646,12 +646,12 @@ export default function HomeLanding() {
           ❧
         </div>
 
-        {/* Single obsidian watermark */}
-        <div className="pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden">
-          <span className="whitespace-nowrap font-serif text-[19vw] font-bold tracking-[0.12em] text-transparent opacity-[0.07] [-webkit-text-stroke:1px_#17171b]">
-            SMILISH
-          </span>
-        </div>
+        {/* SMILISH watermark - behind arched product cards */}
+<div className="pointer-events-none absolute inset-x-0 top-[26%] z-0 flex select-none justify-center overflow-hidden">
+  <span className="whitespace-nowrap font-serif text-[clamp(5rem,17vw,15rem)] font-bold leading-none tracking-[0.14em] text-[#17171b]/[0.10]">
+    SMILISH
+  </span>
+</div>
 
         {/* Decorative sparkles */}
         <div className="pointer-events-none absolute left-[12%] top-[20%] text-[#ad6377]/60">
