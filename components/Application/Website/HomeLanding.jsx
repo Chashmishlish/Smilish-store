@@ -1,4 +1,3 @@
-
 'use client'
 
 import Image from 'next/image'
@@ -16,6 +15,13 @@ import {
 import { WEBSITE_SHOP } from '@/routes/WebsiteRoute'
 import { isVideoMediaUrl } from '@/lib/media'
 import { buildCategoryTree } from '@/lib/categoryTree'
+
+// Wishlist helpers - same system used by WishlistButton.jsx
+import {
+  getWishlist,
+  saveWishlist,
+  wishlistEventName,
+} from '@/lib/wishlist'
 
 function getProductImage(product) {
   const media = product?.media
@@ -114,7 +120,7 @@ function FreshFindsCard({ product, index, wishlisted, onWishlist }) {
 
   return (
     <article
-      className={`group relative min-w-0 rounded-t-full rounded-b-[2rem] border border-[#d9c3ca] bg-transparent p-3 shadow-[0_8px_30px_rgba(35,25,30,0.06)] transition-all duration-500 hover:-translate-y-2 hover:border-[#ad6377] hover:shadow-[0_15px_45px_rgba(173,99,119,0.16)] sm:p-4 ${
+      className={`group relative min-w-0 rounded-t-full rounded-b-[2rem] border border-[#d9c3ca] bg-white p-3 shadow-[0_8px_30px_rgba(35,25,30,0.06)] transition-all duration-500 hover:-translate-y-2 hover:border-[#ad6377] hover:shadow-[0_15px_45px_rgba(173,99,119,0.16)] sm:p-4 ${
         index % 2 === 0 ? 'lg:-translate-y-8' : 'lg:translate-y-8'
       }`}
     >
@@ -124,7 +130,7 @@ function FreshFindsCard({ product, index, wishlisted, onWishlist }) {
           aria-label={`View ${product?.name || 'product'}`}
           className="block"
         >
-          <div className="relative aspect-[0.78] overflow-hidden rounded-t-full rounded-b-[1.25rem] bg-transparent">
+          <div className="relative aspect-[0.78] overflow-hidden rounded-t-full rounded-b-[1.25rem] bg-[#E8E6EB]">
             {image ? (
               <Image
                 src={image}
@@ -142,6 +148,7 @@ function FreshFindsCard({ product, index, wishlisted, onWishlist }) {
           </div>
         </Link>
 
+        {/* Wishlist button - connected to the shared wishlist system */}
         <button
           type="button"
           onClick={() => onWishlist(product._id)}
@@ -190,7 +197,10 @@ export default function HomeLanding() {
 
   const [scrollProgress, setScrollProgress] = useState(0)
   const [freshIndex, setFreshIndex] = useState(0)
+
+  // Wishlist state - stores the IDs of products saved in localStorage
   const [wishlisted, setWishlisted] = useState([])
+
   const [isPaused, setIsPaused] = useState(false)
 
   useEffect(() => {
@@ -241,6 +251,29 @@ export default function HomeLanding() {
     updateScroll()
 
     return () => window.removeEventListener('scroll', updateScroll)
+  }, [])
+
+  // Sync wishlist when homepage loads and whenever another component updates it
+  useEffect(() => {
+    const syncWishlist = () => {
+      const savedProducts = getWishlist()
+
+      setWishlisted(
+        savedProducts
+          .map((item) => item._id)
+          .filter(Boolean)
+      )
+    }
+
+    // Load existing wishlist products on page load
+    syncWishlist()
+
+    // Listen for updates from WishlistButton and other wishlist components
+    window.addEventListener(wishlistEventName(), syncWishlist)
+
+    return () => {
+      window.removeEventListener(wishlistEventName(), syncWishlist)
+    }
   }, [])
 
   const settings = homepage?.settings
@@ -296,12 +329,69 @@ export default function HomeLanding() {
     })
   }
 
+  // Add or remove products using the existing shared wishlist system
   const toggleWishlist = (productId) => {
-    setWishlisted((current) =>
-      current.includes(productId)
-        ? current.filter((id) => id !== productId)
-        : [...current, productId]
+    const product = products.find((item) => item._id === productId)
+
+    if (!product?._id) return
+
+    const currentWishlist = getWishlist()
+
+    const alreadySaved = currentWishlist.some(
+      (item) => item._id === productId
     )
+
+    // Remove product if it is already saved
+    if (alreadySaved) {
+      const nextWishlist = currentWishlist.filter(
+        (item) => item._id !== productId
+      )
+
+      saveWishlist(nextWishlist)
+      return
+    }
+
+    // Keep the same product structure used by WishlistButton.jsx
+    const productMedia = (
+      Array.isArray(product.media) && product.media.length
+        ? product.media
+        : product.image?.secure_url
+          ? [product.image]
+          : []
+    )
+
+    const wishlistProduct = {
+      _id: product._id,
+      name: product.name,
+      slug: product.slug,
+      sellingPrice:
+        product.sellingPrice ??
+        product.salePrice ??
+        product.finalPrice ??
+        product.price ??
+        product.regularPrice ??
+        product.basePrice,
+      media: productMedia
+        .map((item) => {
+          // Support products whose media is stored as a URL string
+          if (typeof item === 'string') {
+            return {
+              secure_url: item,
+              alt: product.name,
+              title: product.name,
+            }
+          }
+
+          return {
+            secure_url: item?.secure_url,
+            alt: item?.alt,
+            title: item?.title,
+          }
+        })
+        .filter((item) => item.secure_url),
+    }
+
+    saveWishlist([...currentWishlist, wishlistProduct])
   }
 
   useEffect(() => {
@@ -556,9 +646,9 @@ export default function HomeLanding() {
           ❧
         </div>
 
-        {/* SMILISH watermark - behind the arched product cards */}
-        <div className="pointer-events-none absolute inset-x-0 top-[32%] z-0 flex select-none justify-center overflow-hidden">
-          <span className="whitespace-nowrap font-serif text-[clamp(5rem,17vw,15rem)] font-bold leading-none tracking-[0.14em] text-[#17171b]/[0.10]">
+        {/* Single obsidian watermark */}
+        <div className="pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden">
+          <span className="whitespace-nowrap font-serif text-[19vw] font-bold tracking-[0.12em] text-transparent opacity-[0.07] [-webkit-text-stroke:1px_#17171b]">
             SMILISH
           </span>
         </div>
