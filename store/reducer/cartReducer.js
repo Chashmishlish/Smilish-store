@@ -18,10 +18,17 @@ export const cartReducer = createSlice({
       );
 
       if (existingProduct < 0) {
-        state.products.push(payload);
+        const stockTracked = payload.stock !== null && payload.stock !== undefined
+        const stock = Number(payload.stock)
+        const nextProduct = { ...payload }
+        if (stockTracked && Number.isFinite(stock) && stock >= 0) nextProduct.qty = Math.min(Number(payload.qty || 1), stock)
+        if (nextProduct.qty > 0) state.products.push(nextProduct)
       } else {
-        // FIXED: agar product already exist hai, qty update kar do
-        state.products[existingProduct].qty += payload.qty || 1;
+        const current = state.products[existingProduct]
+        const stockValue = current.stock ?? payload.stock
+        const stock = Number(stockValue)
+        const requested = current.qty + (payload.qty || 1)
+        current.qty = stockValue !== null && stockValue !== undefined && Number.isFinite(stock) && stock >= 0 ? Math.min(requested, stock) : requested
       }
       state.count = state.products.length;
     },
@@ -32,7 +39,9 @@ export const cartReducer = createSlice({
         product => product.productId === productId && product.variantId === variantId
       );
       if (existingProduct >= 0) {
-        state.products[existingProduct].qty += 1;
+        const product = state.products[existingProduct]
+        const stock = Number(product.stock)
+        if (product.stock === null || product.stock === undefined || !Number.isFinite(stock) || stock < 0 || product.qty < stock) product.qty += 1
       }
     },
 

@@ -8,10 +8,14 @@ export default function WishlistButton({ product, className = '' }) {
   const [isSaved, setIsSaved] = useState(false)
 
   useEffect(() => {
-    const sync = () => setIsSaved(getWishlist().some((item) => item._id === product?._id))
+    const sync = () => setIsSaved(getWishlist().some((item) => String(item._id) === String(product?._id)))
     sync()
     window.addEventListener(wishlistEventName(), sync)
-    return () => window.removeEventListener(wishlistEventName(), sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener(wishlistEventName(), sync)
+      window.removeEventListener('storage', sync)
+    }
   }, [product?._id])
 
   const toggleWishlist = (event) => {
@@ -19,7 +23,7 @@ export default function WishlistButton({ product, className = '' }) {
     event.stopPropagation()
     const wishlist = getWishlist()
     const nextWishlist = isSaved
-      ? wishlist.filter((item) => item._id !== product._id)
+      ? wishlist.filter((item) => String(item._id) !== String(product._id))
       : [...wishlist, {
         _id: product._id,
         name: product.name,

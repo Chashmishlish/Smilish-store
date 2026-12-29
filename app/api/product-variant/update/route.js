@@ -113,6 +113,7 @@ export async function PUT(request) {
     getProductVariant.discountStartsAt = price.discountStartsAt;
     getProductVariant.discountEndsAt = price.discountEndsAt;
     getProductVariant.status = validatedData.status;
+    getProductVariant.stock = validatedData.stock ?? null;
     getProductVariant.media = validatedData.media;
     await getProductVariant.save();
 

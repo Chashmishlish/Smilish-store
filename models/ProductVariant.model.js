@@ -29,6 +29,8 @@ const ProductVariantSchema = new mongoose.Schema({
         type: Number,
         required: true,
     },
+    // null means this legacy variant has not been inventory-tracked yet.
+    stock: { type: Number, min: 0, default: null },
     discountPercentage:{
         type: Number,
     },

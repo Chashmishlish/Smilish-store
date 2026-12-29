@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 const notificationSchema = new mongoose.Schema({
   recipient: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   recipientType: { type: String, enum: ['user', 'admin'], required: true, index: true },
-  type: { type: String, enum: ['order_placed', 'order_status', 'review_received'], required: true, index: true },
+  type: { type: String, enum: ['order_placed', 'order_status', 'review_received', 'low_stock'], required: true, index: true },
   title: { type: String, required: true, trim: true, maxlength: 160 },
   message: { type: String, required: true, trim: true, maxlength: 500 },
   href: { type: String, required: true, trim: true, maxlength: 500 },
@@ -13,6 +13,8 @@ const notificationSchema = new mongoose.Schema({
     orderId: { type: String, default: '' },
     status: { type: String, default: '' },
     productId: { type: String, default: '' },
+    variantId: { type: String, default: '' },
+    stockRemaining: { type: Number, default: null },
   },
 }, { timestamps: true })
 
@@ -25,6 +27,13 @@ if (cachedNotificationModel) {
     Object.entries(notificationSchema.obj).filter(([path]) => !cachedNotificationModel.schema.path(path))
   )
   if (Object.keys(newPaths).length) cachedNotificationModel.schema.add(newPaths)
+  const metadataSchema = cachedNotificationModel.schema.path('metadata')?.schema
+  if (metadataSchema && !metadataSchema.path('variantId')) {
+    metadataSchema.add({
+      variantId: { type: String, default: '' },
+      stockRemaining: { type: Number, default: null },
+    })
+  }
 }
 
 const NotificationModel = cachedNotificationModel || mongoose.model('Notification', notificationSchema, 'notifications')

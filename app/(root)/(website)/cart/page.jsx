@@ -10,6 +10,7 @@ import { HiMinus, HiPlus } from "react-icons/hi";
 import { removeFromCart, increaseQuantity, decreaseQuantity } from "@/store/reducer/cartReducer";
 import imgPlaceholder from '@/public/assests/images/img-placeholder.webp'
 import { IoCloseCircleOutline } from "react-icons/io5";
+import { ArrowLeft } from 'lucide-react'
 const breadCrumb = {
   title: 'Cart',
   links: [
@@ -54,6 +55,9 @@ const CartPage = () => {
   return (
     <div>
       <WebsiteBreadcrumb props={breadCrumb} />
+      <div className="px-4 pt-4 xl:px-32 lg:px-10">
+        <Link href={WEBSITE_SHOP} className="inline-flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-black"><ArrowLeft size={16} /> Continue shopping</Link>
+      </div>
       {cart.count === 0 ? (
         <div className="w-full px-4 h-[500px] flex justify-center items-center py-32">
           <div className="text-center">
@@ -118,8 +122,9 @@ const CartPage = () => {
                         <div className="flex justify-center items-center md:h-10 border w-fit rounded-full">
                           <button
                             type="button"
+                            disabled={product.stock !== null && product.stock !== undefined && product.qty >= product.stock}
                             className="h-full w-10 flex justify-center items-center text-gray-600 
-             hover:text-primary active:text-primary transition-colors cursor-pointer"
+             hover:text-primary active:text-primary transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                             onClick={() => dispatch(decreaseQuantity({   // ✅ yahan change
                               productId: product.productId,
                               variantId: product.variantId

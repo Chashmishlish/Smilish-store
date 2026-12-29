@@ -33,6 +33,7 @@ const makeRow = (product, index = 0, optionValues = []) => ({
   optionValues,
   color: '',
   size: '',
+  stock: 0,
   priceOverride: false,
   mrp: '',
   sellingPrice: '',
@@ -78,6 +79,7 @@ const VariantEditor = ({ variantId }) => {
       ...makeRow(null, 0, variant.optionValues || []),
       ...variant,
       _id: variant._id,
+      stock: variant.stock ?? '',
       priceOverride: variant.priceOverride ?? true,
       status: variant.status || 'published',
       discountStartsAt: toLocalDateTime(variant.discountStartsAt),
@@ -274,6 +276,7 @@ const VariantEditor = ({ variantId }) => {
                 </div>
               )}
               <label className="block space-y-2 text-sm">SKU<Input value={row.sku} onChange={(event) => updateRow(index, { sku: event.target.value })} /></label>
+              <label className="block max-w-xs space-y-2 text-sm">Inventory quantity<Input type="number" min="0" step="1" value={row.stock ?? ''} onChange={(event) => updateRow(index, { stock: event.target.value })} /><span className="block text-xs text-muted-foreground">Leave blank for untracked legacy stock. Set 0 to stop sales until restocked.</span></label>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={Boolean(row.priceOverride)} onChange={(event) => updateRow(index, { priceOverride: event.target.checked })} />
                 Override product price for this variant

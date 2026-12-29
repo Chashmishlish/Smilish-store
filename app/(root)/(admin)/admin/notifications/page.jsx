@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import axios from 'axios'
-import { Bell, CheckCheck, LoaderCircle, ShoppingBag } from 'lucide-react'
+import { AlertTriangle, Bell, CheckCheck, LoaderCircle, ShoppingBag } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 export default function AdminNotificationsPage() {
@@ -65,7 +65,7 @@ export default function AdminNotificationsPage() {
             <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><Bell size={21} /></span>
             <div>
               <h1 className="text-2xl font-bold">Notifications</h1>
-              <p className="mt-1 text-sm text-muted-foreground">New orders and store activity sent to your admin account.</p>
+              <p className="mt-1 text-sm text-muted-foreground">New orders, low stock alerts, and store activity sent to your admin account.</p>
             </div>
           </div>
           <Button type="button" variant="outline" disabled={!unreadCount} onClick={markAllRead} className="gap-2">
@@ -87,7 +87,7 @@ export default function AdminNotificationsPage() {
             {visibleNotifications.map((notification) => (
               <li key={notification._id} className={`px-4 py-4 sm:px-6 ${notification.readAt ? '' : 'bg-primary/[0.035]'}`}>
                 <div className="flex items-start gap-3">
-                  <span className={`mt-1 flex size-9 shrink-0 items-center justify-center rounded-full ${notification.readAt ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary'}`}><ShoppingBag size={16} /></span>
+                  <span className={`mt-1 flex size-9 shrink-0 items-center justify-center rounded-full ${notification.readAt ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary'}`}>{notification.type === 'low_stock' ? <AlertTriangle size={16} /> : <ShoppingBag size={16} />}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-semibold">{notification.title}</h2>
@@ -105,7 +105,7 @@ export default function AdminNotificationsPage() {
           <div className="p-12 text-center">
             <Bell size={26} className="mx-auto text-muted-foreground" />
             <p className="mt-3 font-semibold">{filter === 'unread' ? 'You are all caught up.' : 'No notifications yet.'}</p>
-            <p className="mt-1 text-sm text-muted-foreground">New orders will appear here automatically.</p>
+            <p className="mt-1 text-sm text-muted-foreground">New orders and low stock alerts will appear here automatically.</p>
           </div>
         )}
       </section>

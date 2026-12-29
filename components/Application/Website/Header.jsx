@@ -96,7 +96,11 @@ const Header = () => {
     const syncWishlist = () => setWishlistCount(getWishlist().length)
     syncWishlist()
     window.addEventListener(wishlistEventName(), syncWishlist)
-    return () => window.removeEventListener(wishlistEventName(), syncWishlist)
+    window.addEventListener('storage', syncWishlist)
+    return () => {
+      window.removeEventListener(wishlistEventName(), syncWishlist)
+      window.removeEventListener('storage', syncWishlist)
+    }
   }, [])
 
   useEffect(() => {

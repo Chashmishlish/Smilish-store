@@ -12,7 +12,7 @@ import { isVariantCombinationValid } from '@/lib/productSchemas'
 import { getPublicCategories } from '@/lib/categoryVisibility'
 import HomepageSettingsModel from '@/models/HomepageSettings.model'
 import { calculateDeliveryCharges } from '@/lib/shipping'
-import { notifyAdminsOfNewOrder, notifyCustomerOfNewOrder } from '@/lib/orderNotifications'
+import { notifyAdminsOfNewOrder, notifyCustomerOfNewOrder, notifyAdminsOfLowStock } from '@/lib/orderNotifications'
 import { isAuthenticated } from '@/lib/authentication'
 import z from "zod";
 import mongoose from "mongoose";
@@ -135,6 +135,17 @@ const orderProducts = validatedData.products.map((item) => {
     sellingPrice: price.sellingPrice,
   }
 })
+const requestedByVariant = new Map()
+for (const item of validatedData.products) {
+  const key = item.variantId.toLowerCase()
+  requestedByVariant.set(key, (requestedByVariant.get(key) || 0) + item.qty)
+}
+for (const [variantId, quantity] of requestedByVariant) {
+  const variant = variantsById.get(variantId)
+  if (variant.stock !== null && variant.stock !== undefined && variant.stock < quantity) {
+    return response(false, 409, `${variant.product.name} has only ${variant.stock} left in stock.`)
+  }
+}
 const roundMoney = (value) => Math.round((value + Number.EPSILON) * 100) / 100
 const subTotal = roundMoney(orderProducts.reduce((total, item) => total + item.sellingPrice * item.qty, 0))
 const couponCode = validatedData.couponCode || validatedData.code || null
@@ -166,8 +177,29 @@ const deliveryCharges = calculateDeliveryCharges(
 const discount = 0
 const totalAmount = roundMoney(Math.max(0, subTotal - couponDiscountAmount + deliveryCharges))
 
+// Reserve tracked stock atomically so simultaneous checkouts cannot oversell.
+const reservedStock = []
+for (const [variantId, quantity] of requestedByVariant) {
+  const variant = variantsById.get(variantId)
+  if (variant.stock === null || variant.stock === undefined) continue
+  const reserved = await ProductVariantModel.findOneAndUpdate(
+    { _id: variant._id, deletedAt: null, $or: [{ status: 'published' }, { status: { $exists: false } }], stock: { $gte: quantity } },
+    { $inc: { stock: -quantity } },
+    { new: false }
+  ).select('_id stock product sku color size optionValues').lean()
+  if (!reserved) {
+    await Promise.all(reservedStock.map((item) => ProductVariantModel.updateOne(
+      { _id: item.variantId }, { $inc: { stock: item.quantity } }
+    )))
+    return response(false, 409, 'Stock changed while placing your order. Please review your cart and try again.')
+  }
+  reservedStock.push({ variantId: reserved._id, quantity, previousStock: reserved.stock })
+}
+
 // Create new order
-const newOrder = await OrderModel.create({
+let newOrder
+try {
+newOrder = await OrderModel.create({
   // user: validatedData.user_id,
   // user: validatedData.user_id ? new mongoose.Types.ObjectId(validatedData.user_id) : null,
     user: auth.isAuth ? new mongoose.Types.ObjectId(auth.userId) : undefined,
@@ -196,11 +228,33 @@ const newOrder = await OrderModel.create({
   paymentMethod: validatedData.paymentMethod,
   status: 'pending',
 });
+} catch (orderError) {
+  await Promise.all(reservedStock.map((item) => ProductVariantModel.updateOne(
+    { _id: item.variantId }, { $inc: { stock: item.quantity } }
+  )))
+  throw orderError
+}
 
     try {
       await Promise.all([notifyAdminsOfNewOrder(newOrder), notifyCustomerOfNewOrder(newOrder)])
     } catch (notificationError) {
       console.error('Admin order notification failed:', notificationError?.message)
+    }
+
+    try {
+      await Promise.all(reservedStock
+        .filter((item) => item.previousStock - item.quantity < 4)
+        .map((item) => {
+          const variant = variantsById.get(String(item.variantId))
+          return notifyAdminsOfLowStock({
+            variant,
+            productName: variant.product.name,
+            remainingStock: item.previousStock - item.quantity,
+            orderId: newOrder.order_id,
+          })
+        }))
+    } catch (notificationError) {
+      console.error('Low stock notification failed:', notificationError?.message)
     }
 
  // Send order confirmation email

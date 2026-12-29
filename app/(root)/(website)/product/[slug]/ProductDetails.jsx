@@ -133,10 +133,14 @@ const ProductDetails = ({
     }, [variant, product?.media])
 
     useEffect(() => {
-        const syncWishlist = () => setIsSaved(getWishlist().some((item) => item._id === product?._id))
+        const syncWishlist = () => setIsSaved(getWishlist().some((item) => String(item._id) === String(product?._id)))
         syncWishlist()
         window.addEventListener(wishlistEventName(), syncWishlist)
-        return () => window.removeEventListener(wishlistEventName(), syncWishlist)
+        window.addEventListener('storage', syncWishlist)
+        return () => {
+            window.removeEventListener(wishlistEventName(), syncWishlist)
+            window.removeEventListener('storage', syncWishlist)
+        }
     }, [product?._id])
 
     useEffect(() => {
@@ -216,7 +220,7 @@ const ProductDetails = ({
     const handleWishlist = () => {
         const wishlist = getWishlist()
         const nextWishlist = isSaved
-            ? wishlist.filter((item) => item._id !== product._id)
+            ? wishlist.filter((item) => String(item._id) !== String(product._id))
             : [...wishlist, {
                 _id: product._id,
                 name: product.name,
@@ -238,6 +242,10 @@ const ProductDetails = ({
             showToast('error', 'Please select an available product option.')
             return
         }
+        if (activeVariant.stock !== null && activeVariant.stock !== undefined && Number(activeVariant.stock) < qty) {
+            showToast('error', activeVariant.stock < 1 ? 'This option is out of stock.' : `Only ${activeVariant.stock} left in stock.`)
+            return
+        }
         dispatch(addIntoCart({
             productId: product._id,
             variantId: activeVariant._id,
@@ -250,13 +258,18 @@ const ProductDetails = ({
             sellingPrice: activeVariant.sellingPrice,
             discountPercentage: activeVariant.discountPercentage || 0,
             media: activeThumb || activeVariant.media?.[0]?.secure_url,
+            stock: activeVariant.stock ?? null,
             qty,
         }))
         showToast('success', 'Product added into cart.')
     }
 
     const changeQuantity = (amount) => {
-        setQty((current) => Math.max(1, current + amount))
+        setQty((current) => {
+            const next = Math.max(1, current + amount)
+            const stock = activeVariant?.stock
+            return stock !== null && stock !== undefined ? Math.max(1, Math.min(next, Number(stock) || 1)) : next
+        })
     }
 
     const openReviews = () => {

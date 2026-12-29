@@ -37,6 +37,7 @@ const normalizeVariant = (variant, product) => {
     media: variant.media,
     priceOverride: variant.priceOverride,
     ...price,
+    stock: variant.stock ?? null,
     status: variant.status,
   }
 }

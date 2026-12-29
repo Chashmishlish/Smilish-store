@@ -72,7 +72,7 @@ export async function GET(request) {
 
         // column filteration
         filters.forEach(filter => {
-            if(filter.id === 'mrp' || filter.id === 'sellingPrice' || filter.id === 'discountPercentage'){
+            if(filter.id === 'mrp' || filter.id === 'sellingPrice' || filter.id === 'discountPercentage' || filter.id === 'stock'){
                 matchQuery[filter.id] = Number(filter.value)
             } else if (filter.id === 'product'){
                 matchQuery["productData.name"]= { $regex: filter.value, $options: 'i' } 
@@ -117,6 +117,7 @@ export async function GET(request) {
                     status: 1,
                     mrp: 1,
                     sellingPrice: 1,
+                    stock: 1,
                     discountPercentage: 1,
                     createdAt: 1,
                     updatedAt: 1,
