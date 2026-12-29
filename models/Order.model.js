@@ -26,7 +26,7 @@ lastName: {
   },
 altPhone: {
     type: String,
-    required: true
+    required: false
   },
 address: {
     type: String,
@@ -58,7 +58,7 @@ country: {
   },
   landmark: {
     type: String,
-    required: true
+    required: false
   },
   ordernote: {
     type: String,
@@ -77,6 +77,11 @@ country: {
 subTotal: {
   type: Number,
   required: true
+},
+deliveryCharges: {
+  type: Number,
+  default: 0,
+  min: 0,
 },
 discount: {
   type: Number,

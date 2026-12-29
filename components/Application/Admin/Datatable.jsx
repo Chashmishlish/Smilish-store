@@ -148,7 +148,9 @@ const Datatable = ({
   } = useQuery({
     queryKey: [queryKey, { columnFilters, globalFilter, pagination, sorting }],
     queryFn: async () => {
-      const url = new URL(fetchUrl, process.env.NEXT_PUBLIC_BASE_URL)
+      // Admin API requests must use the active app origin. NEXT_PUBLIC_BASE_URL
+      // may point at a different local port when another dev server is running.
+      const url = new URL(fetchUrl, window.location.origin)
       url.searchParams.set('start', `${pagination.pageIndex * pagination.pageSize}`)
       url.searchParams.set('size', `${pagination.pageSize}`)
       url.searchParams.set('filters', JSON.stringify(columnFilters ?? []))

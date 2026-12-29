@@ -99,7 +99,7 @@ The route group names in parentheses are organizational; they do not appear in t
 | `/auth/verify-email/[token]` | `app/(root)/auth/verify-email/[token]/page.jsx` | Email verification result. |
 | `/after-google-login` | `app/after-google-login/page.jsx` | Calls SSO bridge to issue app auth cookie. |
 | `/admin/dashboard` | `app/(root)/(admin)/admin/dashboard/page.jsx` | Admin overview and child dashboard widgets. |
-| `/admin/homepage` | `app/(root)/(admin)/admin/homepage/page.jsx` | Admin homepage hero/media content editor. |
+| `/admin/homepage` | `app/(root)/(admin)/admin/homepage/page.jsx` | Admin editor for homepage copy, media, marquee, section visibility, benefits/newsletter, featured categories/products, and free-delivery promotion. |
 | `/admin/category` | `app/(root)/(admin)/admin/category/page.jsx` | Nested/subcategory manager. |
 | `/admin/category/parents` | `app/(root)/(admin)/admin/category/parents/page.jsx` | Parent category manager. |
 | `/admin/category/parents/add` | `app/(root)/(admin)/admin/category/parents/add/page.jsx` | Parent category creation. |
@@ -192,20 +192,20 @@ Accordion, avatar, badge, breadcrumb, button, card, chart, checkbox, collapsible
 
 | Feature | UI and data path |
 |---|---|
-| Homepage | `HomeLanding.jsx` calls public `GET /api/homepage`; response includes homepage settings, visible category tree/media, and recent published products. `NewsletterForm.jsx` separately posts consent to `/api/subscribe`. |
-| Navigation | Header and footer call `/api/category/navigation`; public category visibility rules are centralized in `lib/categoryVisibility.js`. Header search uses `Search.jsx`/`lib/search.js`. |
+| Homepage | `HomeLanding.jsx` calls public `GET /api/homepage`; response includes managed homepage settings, visible category tree/media, and either curated products in configured order or recent published products. The marquee and delivery announcement use those settings. `NewsletterForm.jsx` loads the public settings endpoint and separately posts consent to `/api/subscribe`. |
+| Navigation | Header and footer call `/api/category/navigation`; the header includes direct Home, Shop, About, and category links on desktop and a Shop link in the mobile menu. Public category visibility rules are centralized in `lib/categoryVisibility.js`. Header search uses `Search.jsx`/`lib/search.js`. |
 | Listing | `/shop` page uses `ProductBox`, `Filter`, `Sorting`, and infinite/paged shop requests to `/api/shop`; filters include categories, color, size, price, search, and sort. |
-| Product detail | Server page requests `/api/product/details/[slug]`, optionally with selected color/size/options. `ProductDetails.jsx` renders variant options, pricing, gallery, chart, reviews, and Add-to-Cart. |
+| Product detail | Server page requests `/api/product/details/[slug]`, optionally with selected color/size/options. `ProductDetails.jsx` renders available variant options, normalized named-color swatches, responsive gallery/zoom, dynamic price, size-chart dialog, wishlist/cart actions, description and review tabs. |
 | Wishlist | `WishlistButton.jsx` and `/wishlist` use `lib/wishlist.js` localStorage/event helpers; no server wishlist model/API was found. |
 | Cart | Product detail dispatches `addIntoCart`; `/cart` reads Redux and dispatches quantity/remove/clear actions. Cart survives reload via Redux Persist. |
-| Checkout | `checkout/page.jsx` posts cart lines to `/api/cart-verification`, applies `/api/coupon/apply`, requests a COD-form order ID, then posts `/api/payment/save-order`. Server recomputes prices and coupon eligibility from database records. |
+| Checkout | `checkout/page.jsx` loads public delivery settings from `/api/homepage/settings`, posts cart lines to `/api/cart-verification`, applies `/api/coupon/apply`, requests a COD-form order ID, then posts `/api/payment/save-order`. The browser displays the configured charge; the order API independently recomputes item prices, coupon eligibility, and delivery charges before saving. |
 | Order/profile | User pages call `/api/user-order`, `/api/user-order/notifications`, `/api/dashboard/user`, `/api/profile/get`, and `/api/profile/update`. Customer order detail uses a separate public order-id lookup (see security findings). |
 
 ## 4. Admin panel architecture
 
 `lib/adminSidebarMenu.js` supplies menu sections for Homepage, Dashboard, Category, Product, Size Charts, Product Types, Coupons, Orders, Customers, Newsletter, Rating & Review, and Media. The menu entries point to route constants in `routes/AdminPanelRoutes.js`.
 
-- **Homepage:** `admin/homepage/page.jsx` edits hero eyebrow/headline/body/button and selected media through `/api/homepage`.
+- **Homepage:** `admin/homepage/page.jsx` edits hero copy/artwork, up to six ordered side banners, marquee and free-delivery toggles, section copy/visibility, benefit/newsletter copy, and optionally selected/reordered top-level categories and products through `/api/homepage`. Category and product artwork remain managed in their existing Admin editors.
 - **Categories:** `CategoryManager.jsx` drives separate parent and subcategory tables. Category forms use `CategoryHierarchyFields.jsx`, preserve `parentCategory` references, select image media, and expose visibility/publish state. `lib/categoryTree.js` builds nested options with a visual depth prefix instead of flattening relationships.
 - **Products:** Add/edit page wrappers use `ProductEditor.jsx`. It fetches categories, active size charts, eligible managed type options, and (on edit) a product. It maintains image references, rich text, option groups, price/discount schedule, and draft/publish UX. A new publish action first saves a draft and routes to add variants; publishing the variant can then publish the product.
 - **Variants:** `VariantEditor.jsx` loads the lightweight selector endpoint `/api/product/options`, hides the editor until a product is selected, derives custom or legacy color/size fields, generates SKU/combinations, and preserves optional price overrides and variant media/status.
@@ -214,7 +214,7 @@ Accordion, avatar, badge, breadcrumb, button, card, chart, checkbox, collapsible
 - **Media:** `UploadMedia.jsx` uses `CldUploadWidget` and `/api/cloudinary-signature`, then persists media metadata through `/api/media/create`. `MediaModel.jsx` is shared by product, variant, category, homepage, and chart forms.
 - **Orders/customers/coupons/reviews/newsletter:** table pages use `DatatableWrapper`; order detail can update order status and trigger mail; coupon creation/edit use validation; review rows support moderation; newsletter admin uses subscriber list/status/export.
 - **Trash:** `admin/trash/page.jsx` configures the generic table against supported entity endpoints for restore and permanent deletion.
-- **Settings:** no independent global-settings module/page was found. Homepage hero content is the only explicit site-content settings screen.
+- **Settings:** no independent global-settings module/page was found. The homepage editor is the explicit site-content settings screen and also controls the free-delivery promotion.
 
 ## 5. Backend and API route catalog
 
@@ -318,8 +318,9 @@ Shared conventions: most route handlers call `connectDB()` and return the `{succ
 | `/api/media/update` | PUT | Admin | Updates alt/title metadata; media edit page. |
 | `/api/media/delete` | DELETE, PUT | Admin | Soft/permanent delete or restore. |
 | `/api/cloudinary-signature` | POST | Admin | Signs permitted Cloudinary upload parameters; CldUploadWidget. |
-| `/api/homepage` | GET | Public | Public hero settings/categories/recent products; HomeLanding. |
-| `/api/homepage` | PUT | Admin | Validates hero fields/media and upserts homepage settings; Admin homepage editor. |
+| `/api/homepage` | GET | Public | Homepage settings, visible categories, and either selected featured products in saved order or recent products; HomeLanding. |
+| `/api/homepage` | PUT | Admin | Validates content, internal destinations, active image media, and selected visible categories/published products before updating homepage settings. |
+| `/api/homepage/settings` | GET | Public | Returns the limited public marquee/newsletter/delivery settings used by checkout, product detail, and newsletter UI. |
 
 ### Orders, cart, payment, coupon
 
@@ -376,12 +377,12 @@ The following are **code-defined schemas and explicit collection names**. The pr
 | `ProductType` / `producttypes` (`models/ProductType.model.js`) | Name, unique lowercase slug, draft/published/archived state, visibility, soft delete. Product stores its slug string, so there is no Mongoose ref enforcing it. |
 | `SizeChart` / `sizecharts` (`models/SizeChart.model.js`) | Name, image/measurements type, optional Media ref, dynamic columns and rows, active/archived state, soft delete. |
 | `Media` / `medias` (`models/Media.model.js`) | Cloudinary asset/public IDs, path, thumbnail and secure URLs, alt/title, soft delete. This stores metadata/references, not image bytes. |
-| `Order` / `orders` (`models/Order.model.js`) | Optional User ref, shipping/contact snapshot, embedded line items with Product and ProductVariant refs plus name/quantity/prices, totals/coupon code, status, payment method, order ID, soft delete. |
+| `Order` / `orders` (`models/Order.model.js`) | Optional User ref, shipping/contact snapshot, embedded line items with Product and ProductVariant refs plus name/quantity/prices, subtotal/delivery charge/discount/coupon/total, status, payment method, order ID, soft delete. |
 | `Coupon` / `coupons` (`models/Coupon.model.js`) | Coupon code, percent discount, minimum spend, validity date, soft delete. |
 | `Review` / `reviews` (`models/Review.model.js`) | Required Product and User refs, rating/title/body, soft delete. |
 | `OTP` / `otps` (`models/Otp.model.js`) | Email, OTP, expiry timestamp; TTL index on `expiresAt`. |
 | `NewsletterSubscriber` / `newslettersubscribers` (`models/NewsletterSubscriber.model.js`) | Unique lowercase email, subscribed/unsubscribed status, consent/subscription dates, hashed unsubscribe token (select false). |
-| `HomepageSettings` / `homepagesettings` (`models/HomepageSettings.model.js`) | Unique key (home), text/button content, optional Media hero reference. |
+| `HomepageSettings` / `homepagesettings` (`models/HomepageSettings.model.js`) | Unique key (home), hero copy/media, ordered banner media, marquee/free-delivery flags, section visibility/copy, benefit/newsletter copy, and ordered featured Category/Product reference arrays. |
 
 ### Relationship summary
 
@@ -390,7 +391,7 @@ The following are **code-defined schemas and explicit collection names**. The pr
 - ProductVariant → Product and many Media references.
 - Order → optional User and embedded line items referencing Product and ProductVariant, while retaining names/prices as order snapshots.
 - Review → Product and User.
-- SizeChart and HomepageSettings → optional Media.
+- SizeChart and HomepageSettings → optional Media; homepage settings also reference ordered banner Media, featured Categories, and featured Products.
 - Uploaded media files live on Cloudinary; MongoDB records hold metadata and URLs.
 
 Schema uniqueness declarations depend on MongoDB indexes being present to enforce uniqueness. This audit did not inspect the live index catalog.
@@ -406,12 +407,12 @@ Schema uniqueness declarations depend on MongoDB indexes being present to enforc
 
 | Frontend page/component | API endpoint(s) | Handler/model layer | Data responsibilities |
 |---|---|---|---|
-| `HomeLanding.jsx` | GET `/api/homepage` | `app/api/homepage/route.js`; HomepageSettings, Category, Product, Media | Fetch public hero, navigation-eligible category data, products and media. |
-| `Header.jsx`, `Footer.jsx` | GET `/api/category/navigation`; Header also `/api/user-order/notifications` | category route + `categoryVisibility`; user order route + Order | Render navigation tree and authenticated notifications. |
+| `HomeLanding.jsx` | GET `/api/homepage` | `app/api/homepage/route.js`; HomepageSettings, Category, Product, Media | Fetch managed hero/banner/marquee/section settings, visible category data/media, and configured featured products or newest products. |
+| `Header.jsx`, `Footer.jsx` | GET `/api/category/navigation`; Header also `/api/user-order/notifications` | category route + `categoryVisibility`; user order route + Order | Render category navigation, direct Shop entry, and authenticated notifications. |
 | `shop/page.jsx`, `Filter.jsx`, `ProductBox.jsx` | GET `/api/shop`, `/api/category/get-category`, `/api/product-variant/colors`, `/api/product-variant/size` | shop/category/variant handlers; Product, Category, ProductVariant, Media | Server-side filters/sorting/page results; cards display first product media. |
-| Product page, `ProductDetails.jsx` | GET `/api/product/details/[slug]`; POST `/api/review/create`; public review read endpoints | Product details/review handlers; Product, ProductVariant, SizeChart, Review, Media | Load public product/variant/options/chart/review count; add cart line; submit/read reviews. |
+| Product page, `ProductDetails.jsx` | GET `/api/product/details/[slug]`, `/api/homepage/settings`; POST `/api/review/create`; public review read endpoints | Product details/review/settings handlers; Product, ProductVariant, SizeChart, Review, Media, HomepageSettings | Load product/variant/options/chart/reviews and promotion display; render swatches/gallery/zoom; add wishlist/cart line; submit/read reviews. |
 | Cart page and Header cart | No persistent cart API; checkout uses POST `/api/cart-verification` | `cartReducer`; cart verification route; ProductVariant/Product/Category/Media | Persist line items client-side, then re-check eligibility and price server-side. |
-| Checkout page | POST `/api/coupon/apply`, `/api/payment/get-order-id`, `/api/payment/save-order` | coupon/order handlers; Coupon, ProductVariant, Product, Order; `getEffectiveVariantPrice` | Validate current choices, recompute order totals and persist order; payment-ID route is COD placeholder. |
+| Checkout page | GET `/api/homepage/settings`; POST `/api/coupon/apply`, `/api/payment/get-order-id`, `/api/payment/save-order` | settings/coupon/order handlers; HomepageSettings, Coupon, ProductVariant, Product, Order; `lib/shipping.js`, `getEffectiveVariantPrice` | Display active shipping policy, validate current choices, recompute delivery/order totals server-side, persist delivery charge; payment-ID route is COD placeholder. |
 | User profile | GET `/api/profile/get`, PUT `/api/profile/update` | profile routes; User, Cloudinary | Read/update token owner profile/avatar. |
 | Account/orders pages | GET `/api/dashboard/user`, `/api/user-order` | dashboard/order routes; Order | Current-user dashboard and order history. |
 | Public order detail/invoice | GET `/api/orders/get/[orderid]` | order lookup route; Order populated with Product/ProductVariant/Media | Resolve customer-facing order receipt by order ID. Route has no auth helper; see findings. |
@@ -444,16 +445,18 @@ Static images are under the project’s misspelled but consistently referenced p
 | `logo-black.png`, `logo-white.png` | Admin sidebar/topbar logo variants. |
 | `not-found.png` | Admin dashboard latest-order/latest-review empty-state art. |
 | `page-title.png` | `WebsiteBreadcrumb.jsx` banner background. |
-| `Slider1.png` | HomeLanding hero fallback; also imported by the unreferenced `MainSlider.jsx`. |
+| `smilish-hero-couple.png` | Default HomeLanding hero artwork when no Admin-managed hero media is selected. |
+| `banners/banner-1.jpg`–`banner-6.jpg` | Default HomeLanding side-banner images when Admin-managed banners are not selected. |
+| `Slider1.png` | Imported by the unreferenced `MainSlider.jsx`; no active page usage found. |
 | `Slider2.png`, `Slider3.png`, `Slider4.png` | Imported by the unreferenced `MainSlider.jsx`; no active page usage found. |
 | `user.png` | Header/profile/review and Admin dashboard avatar fallback. |
 | `verification-failed.gif`, `verified.gif` | Email verification result page. |
 
-Dynamic product/category/hero/chart images are stored on Cloudinary. `next.config.mjs` permits Cloudinary HTTPS for `next/image`. Upload flow: Admin UI opens the Cloudinary widget → `/api/cloudinary-signature` verifies Admin and signs parameters with the server secret → Cloudinary returns asset metadata → `/api/media/create` creates Media records → product/category/variant/chart/homepage fields persist Media ObjectIds → API routes populate secure URLs for display.
+Dynamic product/category/hero/banner/chart images are stored on Cloudinary. `next.config.mjs` permits Cloudinary HTTPS for `next/image`. Upload flow: Admin UI opens the Cloudinary widget → `/api/cloudinary-signature` verifies Admin and signs parameters with the server secret → Cloudinary returns asset metadata → `/api/media/create` creates Media records → product/category/variant/chart/homepage fields persist Media ObjectIds → API routes populate secure URLs for display. Homepage hero artwork and up to six ordered side banners can be selected in Admin Homepage; category and product cards use their images managed by the category/product editors. Local homepage artwork remains as a fallback when no managed image is selected.
 
-Product cards use the first `product.media` image. Product detail gallery reads the selected variant’s `media` array. The product form requires at least one product media reference, while variant media can be empty, so variant detail may fall back to a placeholder if no variant image is assigned; this is a code-level UX consideration, not a live-data finding.
+Product cards use the first `product.media` image. Product detail gallery reads the selected variant’s `media` array and now falls back to product media when that variant has no image; a placeholder is used only when both sources lack an image.
 
-To replace a static logo/banner, update the corresponding file under `public/assests/images/` and keep its existing referenced path/format. To replace uploaded product/admin imagery, upload via Admin Media and select the existing Media record rather than editing URLs in product documents. No static assets were changed.
+To replace a static logo or the default fallback banner, update the corresponding file under `public/assests/images/` and keep its existing referenced path/format. For homepage hero/banners, upload via Admin Media and select the Media record in Admin Homepage. Product/category imagery is managed through the respective existing Admin editors rather than editing URLs in product/category documents. No static assets were changed in the implementation update.
 
 ## 9. Styling and UI architecture
 
@@ -464,6 +467,7 @@ To replace a static logo/banner, update the corresponding file under `public/ass
 - Radix-style reusable primitives are in `components/ui/`; MUI and Material React Table power Admin tables; Recharts powers dashboard charts.
 - Toasts use React Toastify. The app does not import Bootstrap CSS; no Bootstrap theme system was found.
 - Animations/libraries exist in the manifest (for example Framer Motion/GSAP), but presence in the manifest alone does not establish active use.
+- Homepage marquee animation respects `prefers-reduced-motion`; product page gallery, options, size guide and information tabs use responsive layouts.
 
 ## 10. Authentication and authorization
 
@@ -556,7 +560,7 @@ Findings below are from source inspection, not an attempted exploit or live data
 - `GET /api/orders/get/[orderid]` uses predictable-looking `COD-<timestamp>` IDs from the active order-ID handler; combined with public lookup this increases enumeration risk. No order was queried.
 - `/api/payment/save-order` is public and accepts optional client-supplied `user_id`; it recalculates product prices/totals but uses that ID to associate the order. Prefer deriving identity from a verified token when associating signed-in customers.
 - `/api/shop` builds a Mongo regex from user query text and accepts parsed `limit` without a visible maximum cap. Unbounded query inputs may permit expensive searches/large responses.
-- Product detail gallery uses variant media while listing cards use product media; a variant with no assigned media may show the placeholder despite product media being present.
+- **Resolved in the 2026-12-29 implementation update:** product detail gallery falls back to product media when the selected variant has no assigned image.
 - Product detail and order pages contain server-side error fallback behavior; product page maps request failures to a generic “Data not found” UI, which can obscure operational failures.
 - Some URLs concatenate `NEXT_PUBLIC_API_BASE_URL` directly (`order-details`/invoice) while product details construct a host fallback. Their behavior depends on deployment variable configuration, which was not tested.
 - Newsletter welcome email can be unconfigured separately from database persistence; the API explicitly returns a saved-subscription response with `emailSent: false`.
@@ -567,7 +571,7 @@ Findings below are from source inspection, not an attempted exploit or live data
 
 | Future task | Start with these files |
 |---|---|
-| Change homepage hero/sections | `components/Application/Website/HomeLanding.jsx`, `app/(root)/(website)/page.jsx`, `app/(root)/(admin)/admin/homepage/page.jsx`, `app/api/homepage/route.js`, `models/HomepageSettings.model.js`, `models/Media.model.js`. |
+| Change homepage hero/sections, marquee, banners, or featured selection | `components/Application/Website/HomeLanding.jsx`, `components/Application/Website/NewsletterForm.jsx`, `app/(root)/(admin)/admin/homepage/page.jsx`, `app/api/homepage/route.js`, `app/api/homepage/settings/route.js`, `models/HomepageSettings.model.js`, `models/Media.model.js`, category/product Admin editors. |
 | Update header/navigation/footer | `components/Application/Website/Header.jsx`, `Footer.jsx`, `Search.jsx`, `Cart.jsx`, `lib/adminSidebarMenu.js` (Admin only), `app/api/category/navigation/route.js`, `lib/categoryVisibility.js`. |
 | Change product cards/listing | `components/Application/Website/ProductBox.jsx`, `Filter.jsx`, `Sorting.jsx`, `app/(root)/(website)/shop/page.jsx`, `app/api/shop/route.js`, `lib/productPricing.js`. |
 | Add an Admin section | `routes/AdminPanelRoutes.js`, `lib/adminSidebarMenu.js`, `app/(root)/(admin)/admin/<section>/`, related `components/Application/Admin/`, matching `app/api/<domain>/route.js`, `lib/column.js`, trash configuration if soft-delete applies. |
@@ -576,7 +580,7 @@ Findings below are from source inspection, not an attempted exploit or live data
 | Add a Mongo model | `models/<Model>.model.js`, consuming API route(s), validation in `lib/`, Admin/customer UI, trash/export lifecycle if applicable, and database tests. Confirm collection/index strategy separately; do not infer live collection state from code. |
 | Create/modify an API | `app/api/<domain>/route.js`, `lib/authentication.js`, `lib/helperFunction.js`, relevant Zod schema/model, caller page/component, and route-specific tests. Add API role checks in the handler, not only middleware. |
 | Change image upload | `components/Application/Admin/UploadMedia.jsx`, `MediaModel.jsx`, `Media.jsx`, `app/api/cloudinary-signature/route.js`, `app/api/media/create/route.js`, `lib/cloudinary.js`, `models/Media.model.js`, `next.config.mjs`. |
-| Update checkout/order | `app/(root)/(website)/checkout/page.jsx`, `app/api/cart-verification/route.js`, `app/api/payment/get-order-id/route.js`, `app/api/payment/save-order/route.js`, `app/api/coupon/apply/route.js`, `models/Order.model.js`, `lib/productPricing.js`, order detail/admin pages and email templates. |
+| Update checkout/order or delivery policy | `app/(root)/(website)/checkout/page.jsx`, `app/api/homepage/settings/route.js`, `app/api/cart-verification/route.js`, `app/api/payment/get-order-id/route.js`, `app/api/payment/save-order/route.js`, `app/api/coupon/apply/route.js`, `models/HomepageSettings.model.js`, `models/Order.model.js`, `lib/shipping.js`, order detail/admin/invoice pages and email templates. |
 | Change authentication | `app/(root)/auth/*`, `app/api/auth/*`, `app/after-google-login/page.jsx`, `lib/authentication.js`, `middleware.js`, `models/user.model.js`, `models/Otp.model.js`, `store/reducer/authReducer.js`, `components/Application/GlobalProvider.jsx`. |
 
 ## 16. Data-flow diagrams
@@ -753,6 +757,7 @@ All 21 static images and observed uses are listed in section 8 under `public/ass
 | `lib/helperFunction.js`, `lib/apiRequest.js` | Response/error helpers, OTP/table helpers, timeout/error text. |
 | `lib/productSchemas.js`, `lib/productTypeSchemas.js`, `lib/zodSchema.js` | Payload validation. |
 | `lib/productPricing.js` | Shared base/variant discount calculations. |
+| `lib/shipping.js` | Shared default delivery fee/threshold and delivery-charge calculation used by checkout and server order creation. |
 | `lib/categoryTree.js`, `lib/categoryVisibility.js` | Nested category options and public visibility. |
 | `lib/cloudinary.js`, `lib/media.js` | Cloudinary SDK config and media URL classification. |
 | `lib/column.js`, `lib/materialTheme.js`, `lib/adminSidebarMenu.js` | Admin table metadata, MUI themes, sidebar menu. |
@@ -766,9 +771,37 @@ All 21 static images and observed uses are listed in section 8 under `public/ass
 
 `MONGODB_URI`, `SECRET_KEY`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_API_KEY`, `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET`, `CLOUDINARY_SECRET_KEY`, `NODEMAILER_HOST`, `NODEMAILER_PORT`, `NODEMAILER_EMAIL`, `NODEMAILER_PASSWORD`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `SITE_URL`, `NODE_ENV`. Purposes and source references are in section 11; no secret values are included.
 
+## 18. Implementation update (2026-12-29)
+
+The following implementation work was completed after the source inventory above. These are code changes; live production behavior and external services were not tested.
+
+### Storefront product and navigation
+
+- `components/Application/Website/Header.jsx` now exposes a direct Shop link in desktop navigation and the mobile menu, using the existing `/shop` route.
+- `app/(root)/(website)/product/[slug]/ProductDetails.jsx` now provides responsive image thumbnails and zoom, variant-aware option selection, quantity controls, add-to-cart and wishlist actions, a size-guide dialog, and description/size-chart/review tabs.
+- Product color labels are normalized and mapped to color swatches, including compound names such as `Navy Blue`, `navy-blue`, and `Dark Navy Blue`.
+- Product detail delivery copy reads the active free-delivery setting and otherwise reflects the existing Rs. 2,000 threshold.
+
+### Homepage content management
+
+- `models/HomepageSettings.model.js` stores hero/banner media, marquee destinations, the free-delivery toggle and threshold, section content, curated category/product/subcategory references, and root/subcategory image overrides. If a compiled Mongoose model is reused during hot reload, missing current schema paths are added before population so `strictPopulate` remains enabled.
+- `app/(root)/(admin)/admin/homepage/page.jsx` edits those settings. Admins can pick multiple suggested internal marquee paths (including category and product pages), change homepage images for root categories and subcategories, and manage the existing homepage content and curated item order.
+- `app/api/homepage/route.js` keeps the public storefront response and admin-only update. Updates validate internal marquee paths, image media, visible categories/subcategories, and published products. Curated item arrays preserve Admin order; when curated selection is off, the storefront retains its dynamic category/product behavior.
+- `app/api/homepage/settings/route.js` is a public, limited settings read for the delivery toggle/threshold, marquee, and newsletter presentation; it does not expose Admin mutation.
+- `components/Application/Website/HomeLanding.jsx` renders the managed hero image, side banners, marquee links, headings, benefits, visibility settings, and selected products/categories/subcategories. Homepage category images override the saved Category media image when configured; local homepage images remain fallbacks.
+- `components/Application/Website/NewsletterForm.jsx` reads Admin-configured visibility and copy. `components/Application/Admin/MediaModel.jsx` now snapshots selected media when the dialog opens so closing/canceling preserves the prior selection.
+
+### Delivery pricing and order records
+
+- Admin can disable free delivery (the Rs. 200 delivery fee then applies to every order) or enable it at a configurable subtotal threshold, defaulting to Rs. 2,000.
+- `lib/shipping.js` centralizes that calculation. Checkout reads the current public setting and threshold; order creation independently reads both settings and recalculates the charge server-side.
+- `models/Order.model.js` stores `deliveryCharges`. Checkout confirmation, customer/admin order details, and invoices now show the saved delivery amount.
+- When the marquee is enabled during a free-delivery promotion, the storefront automatically includes a free-delivery announcement.
+
 ## Verification summary
 
-- Source inventory, import/API searches, route/method/guard inventory, schema review, and environment-variable-name inspection were performed.
-- `tests/productTypes.test.mjs` and `tests/databaseConnection.test.mjs` exist, but were not run as this was a documentation-only audit.
-- No build/lint was run; no source code was modified.
-- No Atlas/live MongoDB endpoint was contacted. No save behavior, live collection, live index, Cloudinary upload, SMTP delivery, Resend delivery, or deployed configuration is claimed as verified.
+- `node --test tests/*.test.mjs`: 8 tests passed, including delivery-policy, product-type/category, and database-connection cases.
+- `@babel/parser` successfully parsed the nine changed JavaScript/JSX files. Changed-file `git diff --check` completed without whitespace errors.
+- ESLint reported no errors in the checked files, but skipped three JSX targets: the configured CLI reported “File ignored because no matching configuration was supplied.”
+- A full production build is not verified. A prior build attempt ended with Node.js heap out-of-memory; at the latest check, available physical memory was approximately 600 MB, so the build was not rerun.
+- No live MongoDB/Atlas, Cloudinary upload, email delivery, or deployed storefront behavior was exercised. The prior audit’s source-only and live-service caveats remain applicable.

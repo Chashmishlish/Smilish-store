@@ -10,6 +10,7 @@ import React from 'react'
 import { useDispatch } from 'react-redux'
 import { toast } from 'react-toastify'
 import { signOut } from 'next-auth/react'
+import { LayoutDashboard, LogOut, PackageCheck, UserRound } from 'lucide-react'
 
 const UserPanelNavigation = () => {
     const pathname = usePathname()
@@ -30,26 +31,37 @@ const UserPanelNavigation = () => {
             toast(error.message || 'Logout failed')
         }
     };
+    const items = [
+        { href: USER_DASHBOARD, label: 'Overview', icon: LayoutDashboard },
+        { href: USER_PROFILE, label: 'Profile & delivery', icon: UserRound },
+        { href: USER_ORDERS, label: 'Orders', icon: PackageCheck },
+    ]
+
     return (
-        <div className='border shadow-sm p-4 rounded'>
-            <ul>
-                <li className='mb-2'>
-                    <Link href={USER_DASHBOARD} className={`block p-3 text-sm rounded hover:bg-primary hover:text-white ${pathname.startsWith(USER_DASHBOARD) ? 'bg-primary text-white' : ''} `}>Dashboard</Link>
-                </li>
-                <li className='mb-2'>
-                    <Link href={USER_PROFILE} className={`block p-3 text-sm rounded hover:bg-primary hover:text-white ${pathname.startsWith(USER_PROFILE) ? 'bg-primary text-white' : ''} `}>Profile</Link>
-                </li>
-                <li className='mb-2'>
-                    <Link href={USER_ORDERS} className={`block p-3 text-sm rounded hover:bg-primary hover:text-white ${pathname.startsWith(USER_ORDERS) ? 'bg-primary text-white' : ''} `}>Orders</Link>
-                </li>
-                <li className='mb-2'>
-                    <Button type='button' onClick={handleLogout} variant="destructive" className="w-full">
-                        Logout
-                    </Button>
-                </li>
-            </ul>
-
-
+        <div className="p-4 sm:p-5">
+            <div className="mb-4 border-b border-[#eee7e3] px-2 pb-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a75e70]">Smilish</p>
+                <h2 className="mt-1 font-serif text-xl font-semibold text-[#332c29]">My account</h2>
+            </div>
+            <nav aria-label="Account navigation">
+                <ul className="space-y-1.5">
+                    {items.map(({ href, label, icon: Icon }) => {
+                        const active = pathname === href || (href === USER_DASHBOARD && pathname.startsWith(`${USER_DASHBOARD}/`))
+                        return (
+                            <li key={href}>
+                                <Link href={href} aria-current={active ? 'page' : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${active ? 'bg-[#a75e70] text-white shadow-sm' : 'text-[#625753] hover:bg-[#f8eeeb] hover:text-[#914d60]'}`}>
+                                    <Icon size={17} />{label}
+                                </Link>
+                            </li>
+                        )
+                    })}
+                    <li className="border-t border-[#eee7e3] pt-2">
+                        <Button type="button" onClick={handleLogout} variant="ghost" className="w-full justify-start gap-3 rounded-xl px-3 py-3 text-sm font-medium text-[#a34843] hover:bg-[#fbebea] hover:text-[#923d39]">
+                            <LogOut size={17} /> Sign out
+                        </Button>
+                    </li>
+                </ul>
+            </nav>
         </div>
     )
 }

@@ -1,9 +1,7 @@
 'use client'
 import ButtonLoading from '@/components/Application/ButtonLoading'
-import WebsiteBreadcrumb from '@/components/Application/Website/WebsiteBreadcrumb'
 import { Button } from '@/components/ui/button'
 import Image from "next/image";
-import loading from '@/public/assests/images/loading.svg'
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import useFetch from '@/hooks/useFetch'
@@ -17,6 +15,7 @@ import { Form } from "@/components/ui/form"
 import { useForm } from 'react-hook-form'
 import { useDispatch, useSelector } from 'react-redux'
 import { showToast } from '@/lib/showToast'
+import { calculateDeliveryCharges } from '@/lib/shipping'
 import axios from 'axios'
 import z from 'zod'
 import { FaCity, FaShippingFast, FaStreetView } from 'react-icons/fa'
@@ -33,6 +32,11 @@ const breadCrumb = {
   links: [{ label: "Checkout" }]
 }
 
+const CHECKOUT_CUSTOMER_FIELDS = [
+  'firstName', 'lastName', 'email', 'phone', 'altPhone', 'address',
+  'country', 'state', 'city', 'pincode', 'street', 'apartment', 'landmark',
+]
+
 
 const Checkout = () => {
   const router = useRouter();
@@ -47,12 +51,14 @@ const [existingOrder, setExistingOrder] = useState(null);
   const dispatch = useDispatch();
   const cart = useSelector(store => store.cartStore);
   const authStore = useSelector(store => store.authStore);
+  const authUserId = authStore?.auth?._id || ''
+  const [customerDetailsReady, setCustomerDetailsReady] = useState(false)
   const [verifiedCartData, setVerifiedCartData] = useState([]);
   const [confirmationMessage, setConfirmationMessage] = useState(""); // empty initially
   const [confirmationData, setConfirmationData] = useState(null); // null initially
 
   // FIX: sirf tab call karo jab cart me products hon
-  const { data: getVerifiedCartData } = useFetch('/api/cart-verification', 'POST', { data: cart.products })
+  const { data: getVerifiedCartData, loading: cartVerificationLoading } = useFetch('/api/cart-verification', 'POST', { data: cart.products })
 
 
   // for coupon discount
@@ -63,15 +69,38 @@ const [existingOrder, setExistingOrder] = useState(null);
   const [totalAmount, setTotalAmount] = useState(0)
 
   const [deliveryCharges, setDeliveryCharges] = useState(0)
-  const [isDeliveryFree, setIsDeliveryFree] = useState(false) // free delivery promotion
+  const [freeDeliveryEnabled, setFreeDeliveryEnabled] = useState(false)
+  const [freeDeliveryThreshold, setFreeDeliveryThreshold] = useState(2000)
+  const [shippingSettingsLoaded, setShippingSettingsLoaded] = useState(false)
+  const [shippingSettingsError, setShippingSettingsError] = useState('')
 
   const [couponLoading, setCouponLoading] = useState(false)
   const [couponCode, setCouponCode] = useState('')
   const [placingOrder, setPlacingOrder] = useState(false)
-  const [savingOrder, setSavingOrder] = useState(false)
 
   const [couponError, setCouponError] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
+
+  useEffect(() => {
+    let active = true
+    axios.get('/api/homepage/settings')
+      .then(({ data }) => {
+        if (!data.success) throw new Error(data.message || 'Delivery settings could not be loaded.')
+        if (active) {
+          setFreeDeliveryEnabled(Boolean(data.data.freeDeliveryEnabled))
+          setFreeDeliveryThreshold(Number(data.data.freeDeliveryThreshold) || 2000)
+          setShippingSettingsLoaded(true)
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          const message = error.response?.data?.message || error.message || 'Delivery settings could not be loaded.'
+          setShippingSettingsError(message)
+          showToast('error', message)
+        }
+      })
+    return () => { active = false }
+  }, [])
 
   // local state me save karo
   useEffect(() => {
@@ -110,7 +139,6 @@ const [existingOrder, setExistingOrder] = useState(null);
 
     setSubTotal(subTotalAmount);
     setDiscount(discount);
-    setTotalAmount(subTotalAmount)
 
     // couponForm.setValue('minimumShoppingAmount' , subTotalAmount)
 
@@ -121,11 +149,10 @@ const [existingOrder, setExistingOrder] = useState(null);
     const subTotal = cart.products.reduce((sum, p) => sum + p.sellingPrice * p.qty, 0)
     setSubTotal(subTotal)
 
-    const dc = isDeliveryFree ? 0 : 200 // fixed 200 PKR for example
+    const dc = calculateDeliveryCharges(subTotal, freeDeliveryEnabled, freeDeliveryThreshold)
     setDeliveryCharges(dc)
-    setIsDeliveryFree(subTotal >= 2000)
     setTotalAmount(subTotal - discount - couponDiscountAmount + dc)
-  }, [cart, discount, couponDiscountAmount, isDeliveryFree])
+  }, [cart, discount, couponDiscountAmount, freeDeliveryEnabled, freeDeliveryThreshold])
 
   // coupon form
 
@@ -165,9 +192,9 @@ const [existingOrder, setExistingOrder] = useState(null);
       const discountPercent = response.data.discountPercent
 
       //get coupon discount amount
-      setCouponDiscountAmount((subTotal * discountPercent) / 100);
-      setTotalAmount(subTotal - (subTotal * discountPercent) / 100);
-      setTotalAmount(subTotal - (subTotal * discountPercent) / 100 + deliveryCharges)
+      const roundedCouponDiscount = Math.round((subTotal * discountPercent / 100 + Number.EPSILON) * 100) / 100
+      setCouponDiscountAmount(roundedCouponDiscount);
+      setTotalAmount(Math.max(0, subTotal - roundedCouponDiscount + deliveryCharges))
 
 
       showToast('success', response.message)
@@ -229,6 +256,9 @@ const [existingOrder, setExistingOrder] = useState(null);
     ordernote: true,
     paymentMethod: true,
   }).extend({
+    altPhone: z.string().regex(/^(?:\+92|0)?[0-9]{10}$/, 'Invalid alternate phone number format').optional().or(z.literal('')),
+    pincode: z.string().regex(/^[0-9]{5}$/, 'Postal code must be 5 digits').optional().or(z.literal('')),
+    landmark: z.string().min(2, 'Landmark must be at least 2 characters').max(100).optional().or(z.literal('')),
     userId: z.string().optional(),
     street: z.string().optional(),
     apartment: z.string().optional(),
@@ -264,6 +294,84 @@ const [existingOrder, setExistingOrder] = useState(null);
     }
   });
 
+  const customerDetailsStorageKey = `smilish-checkout-details-v1:${authUserId || 'guest'}`
+
+  useEffect(() => {
+    let active = true
+    setCustomerDetailsReady(false)
+
+    const loadCustomerDetails = async () => {
+      let profileValues = {}
+      let profileUpdatedAt = 0
+      if (authUserId) {
+        try {
+          const { data } = await axios.get('/api/profile/get')
+          if (data.success && data.data) {
+            const user = data.data
+            profileUpdatedAt = new Date(user.updatedAt || 0).getTime() || 0
+            const saved = user.checkoutDetails || {}
+            const nameParts = String(user.name || '').trim().split(/\s+/)
+            profileValues = {
+              firstName: saved.firstName || nameParts[0] || '',
+              lastName: saved.lastName || nameParts.slice(1).join(' '),
+              email: user.email || '',
+              phone: saved.phone || user.phone || '',
+              altPhone: saved.altPhone || '',
+              address: saved.address || user.address || '',
+              country: saved.country || 'Pakistan',
+              state: saved.state || '',
+              city: saved.city || '',
+              pincode: saved.pincode || '',
+              street: saved.street || '',
+              apartment: saved.apartment || '',
+              landmark: saved.landmark || '',
+            }
+          }
+        } catch (error) {
+          console.error('Saved checkout details could not be loaded:', error.message)
+        }
+      }
+
+      let browserValues = {}
+      try {
+        const storedValues = JSON.parse(window.localStorage.getItem(customerDetailsStorageKey) || '{}')
+        browserValues = storedValues && typeof storedValues === 'object' && !Array.isArray(storedValues) ? storedValues : {}
+      } catch {
+        browserValues = {}
+      }
+
+      if (!active) return
+      const browserSavedAt = Number(browserValues.savedAt) || 0
+      const profileIsNewer = Boolean(authUserId && Object.keys(profileValues).length && profileUpdatedAt > browserSavedAt)
+      const mergedValues = profileIsNewer
+        ? { ...browserValues, ...profileValues }
+        : { ...profileValues, ...browserValues }
+      CHECKOUT_CUSTOMER_FIELDS.forEach((field) => {
+        if (!orderForm.getFieldState(field).isDirty && typeof mergedValues[field] === 'string') {
+          orderForm.setValue(field, mergedValues[field], { shouldDirty: false, shouldTouch: false, shouldValidate: false })
+        }
+      })
+      setCustomerDetailsReady(true)
+    }
+
+    loadCustomerDetails()
+    return () => { active = false }
+  }, [authUserId, customerDetailsStorageKey])
+
+  const watchedCustomerDetails = orderForm.watch(CHECKOUT_CUSTOMER_FIELDS)
+  useEffect(() => {
+    if (!customerDetailsReady) return
+    const details = {
+      ...Object.fromEntries(CHECKOUT_CUSTOMER_FIELDS.map((field, index) => [field, watchedCustomerDetails[index] || ''])),
+      savedAt: Date.now(),
+    }
+    try {
+      window.localStorage.setItem(customerDetailsStorageKey, JSON.stringify(details))
+    } catch (error) {
+      console.error('Checkout details could not be saved in this browser:', error.message)
+    }
+  }, [customerDetailsReady, customerDetailsStorageKey, watchedCustomerDetails])
+
 //   useEffect(() => {
 //   if (orderData) {
 //     orderForm.setValue('ordernote', orderData.ordernote || '');
@@ -298,7 +406,7 @@ const [existingOrder, setExistingOrder] = useState(null);
       return { success: true, order_id: orderIdData.data }
 
     } catch (error) {
-      return { success: false, message: error.message }
+      return { success: false, message: error.response?.data?.message || error.message }
     }
   }
 
@@ -349,7 +457,6 @@ const [existingOrder, setExistingOrder] = useState(null);
         // items: cartItems // optional if want to show purchased items
       };
 
-      console.log("💡 Sending to backend:", orderData);
 
 
       //   const products = verifiedCartData.map((cartItem) => (
@@ -393,8 +500,13 @@ const [existingOrder, setExistingOrder] = useState(null);
       }
 
       // ✅ 4. Show confirmation card data
-      setSavingOrder(true);
-      setConfirmationData(orderData);
+      setDeliveryCharges(saveOrderResponse.data.data.deliveryCharges)
+      setTotalAmount(saveOrderResponse.data.data.totalAmount)
+      setConfirmationData({
+        ...orderData,
+        amount: saveOrderResponse.data.data.totalAmount,
+        deliveryCharges: saveOrderResponse.data.data.deliveryCharges,
+      });
 
       // 🎉 Trigger confetti
       confetti({
@@ -409,10 +521,10 @@ const [existingOrder, setExistingOrder] = useState(null);
         // Clear cart before redirect
         dispatch(clearCart());
         router.push(WEBSITE_ORDER_DETAILS(`${generateOrderId.order_id}`));
-      }, 3000);
+      }, 8000);
 
     } catch (error) {
-      showToast('error', error.message);
+      showToast('error', error.response?.data?.message || error.message || 'Unable to place your order. Please try again.');
     } finally {
       setPlacingOrder(false);
     }
@@ -450,17 +562,12 @@ const [existingOrder, setExistingOrder] = useState(null);
   return (
     <div>
 
-      {savingOrder &&
-        <div className='h-screen w-screen fixed top-0 left-0 z-50 bg-black/20 '>
-          <div className='h-screen flex justify-center items-center'>
-            <Image src="/assests/images/loading.svg" height={80} width={80} alt="Loading" />
-            {/* <Image src={loading.src} height={80} width={80} alt='Loading'/> */}
-            <h4 className=' font-semibold text-gray-120'>Wait please....</h4>
-          </div>
+      {/* Checkout hero background: replace /assests/images/page-title.png here to change the banner artwork. */}
+      <section className="relative overflow-hidden bg-cover bg-center px-5 py-10 sm:py-12" style={{ backgroundImage: "url('/assests/images/page-title.jpg')" }}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+          <div><span className="mb-3 block h-0.5 w-12 bg-pink-600" /><h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">Checkout</h1><p className="mt-1 text-sm text-slate-700 sm:text-base">Complete your details and get your favourite items delivered to your doorstep.</p></div>
         </div>
-      }
-
-      <WebsiteBreadcrumb props={breadCrumb} />
+      </section>
       {cart.count === 0 ? (
         <div className="w-full px-4 h-[500px] flex justify-center items-center py-32">
           <div className="text-center">
@@ -471,8 +578,8 @@ const [existingOrder, setExistingOrder] = useState(null);
           </div>
         </div>
       ) : (
-        <div className="flex lg:flex-nowrap flex-wrap gap-10 sm:my-20 my-10 xl:px-32 lg:px-10 px-4">
-          <div className="lg:w-[60%] w-full">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 px-4 py-8 sm:py-12 lg:grid-cols-[1.65fr_1fr]">
+          <div className="w-full min-w-0">
             {/* <div className='flex font-semibold gap-2 items-center'>
   <FaShippingFast size={20} />
    Shipping Address:
@@ -482,9 +589,14 @@ const [existingOrder, setExistingOrder] = useState(null);
 </div> */}
 
             <div className='mt-5'>
-              <div className="max-w-3xl mx-auto bg-white shadow-lg rounded-lg sm:p-8 p-4 sm:my-10 my-4">
+              <div className="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-7">
                 <h2 className="text-xl font-semibold mb-4 text-left text-gray-800">
                   Shipping Details</h2>
+                <p className="mb-5 rounded-xl bg-[#fbf4f0] px-4 py-3 text-xs leading-5 text-[#806b65]">
+                  {authUserId
+                    ? 'Your saved profile and this browser can fill these details automatically. Changes are remembered for your next checkout, and you can edit anything before placing the order.'
+                    : 'Details are remembered in this browser for your next checkout. You can edit anything before placing the order.'}
+                </p>
                 <Form {...orderForm}>
                   {/* <form  onSubmit={orderForm.handleSubmit(placeOrder)} className="grid grid-cols-2 gap-5 space-y-4"> */}
                   <form onSubmit={orderForm.handleSubmit(placeOrder)} className=" space-y-4">
@@ -920,7 +1032,7 @@ const [existingOrder, setExistingOrder] = useState(null);
       <FormLabel>Choose Payment Method</FormLabel>
       <FormControl>
         <div className="flex flex-col gap-3">
-          <label className="flex items-center gap-2 cursor-pointer">
+                          <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="radio"
               value="COD"
@@ -957,24 +1069,14 @@ const [existingOrder, setExistingOrder] = useState(null);
                               <span>Cash on Delivery (COD)</span>
                             </label>
 
-                            {/* Bank Payment Option */}
-                            <label className="flex items-center gap-2 cursor-pointer">
-                              <input
-                                type="radio"
-                                value="Bank"
-                                checked={field.value === "Bank"}
-                                onChange={(e) => field.onChange(e.target.value)}
-                                className="w-4 h-4"
-                              />
-                              <span>Card Payment</span>
-                            </label>
+                            <p className="text-xs text-slate-500">Pay when your order arrives.</p>
                           </div>
                         )}
                       />
                     </div>
 
                     {/* Slide-Up Glassy Modal */}
-                    {orderForm.watch("paymentMethod") === "Bank" && (
+                    {false && orderForm.watch("paymentMethod") === "Bank" && (
                       <div className="fixed inset-0 flex items-center justify-center z-50">
                         {/* Overlay */}
                         <div
@@ -1026,47 +1128,37 @@ const [existingOrder, setExistingOrder] = useState(null);
 `}</style>
 
                     {confirmationData && (
-                      <div className="fixed inset-0 bg-black bg-opacity-20 flex items-center justify-center z-50">
-                        <div
-                          className="w-11/12 max-w-lg p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden"
-                          style={{
-                            backgroundImage: "url('/assests/images/black.png')", // ✅ your background image
-                            backgroundSize: 'cover',
-                            backgroundPosition: 'center'
-                          }}
-                        >
-                          {/* Logo */}
-                          <div className="absolute top-4 left-4">
-                            <img src="assests/images/logo-bgw.png" alt="logo" className="w-20 h-20" />
-                          </div>
+                      <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/60 px-4 py-6 backdrop-blur-sm">
+                        <section role="dialog" aria-modal="true" aria-labelledby="order-confirmation-title" className="my-auto w-full max-w-lg overflow-hidden rounded-3xl bg-white p-5 text-slate-900 shadow-2xl sm:p-8">
+                          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-pink-100 text-3xl font-bold text-pink-600" aria-hidden="true">&#10003;</div>
 
                           {/* Success Text */}
-                          <h2 className="text-3xl font-extrabold text-white mb-4 flex items-center justify-center gap-3 mt-16">
-                            🎉 Hooray! Your Order is Confirmed
-                          </h2>
+                          <h2 id="order-confirmation-title" className="mb-2 text-center text-2xl font-extrabold text-slate-900 sm:text-3xl">Hooray! Your order is confirmed</h2>
 
                           {/* Order ID */}
-                          <p className="text-white text-center text-lg mb-6 font-mono">
-                            Order ID: {confirmationData.order_id}
+                          <p className="mb-5 rounded-xl border border-pink-100 bg-pink-50 p-3 text-center text-sm text-slate-600">
+                            Order ID: <span className="break-all font-mono font-bold text-slate-900">{confirmationData.order_id}</span>
 
                           </p>
 
                           {/* User Details */}
-                          <div className="grid grid-cols-1 gap-2 text-white font-medium mb-4 bg-black bg-opacity-30 p-4 rounded-xl">
+                          <div className="mb-5 grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
                             <p><strong>Name:</strong> {confirmationData.firstName} {confirmationData.lastName}</p>
-                            <p><strong>Email:</strong> {confirmationData.email}</p>
+                            <p className="break-words"><strong>Email:</strong> {confirmationData.email}</p>
                             <p><strong>Phone:</strong> {confirmationData.phone}</p>
-                            <p><strong>Address:</strong> {confirmationData.address}</p>
-                            <p><strong>Payment Method:</strong> {confirmationData.paymentMethod}</p>
-                            <p><strong>Amount:</strong> PKR {confirmationData.amount}</p>
+                            <p className="break-words"><strong>Delivery address:</strong> {confirmationData.address}</p>
+                            <p><strong>Payment:</strong> {confirmationData.paymentMethod === 'COD' ? 'Cash on Delivery' : confirmationData.paymentMethod}</p>
+                            <p><strong>Delivery:</strong> {Number(confirmationData.deliveryCharges) === 0 ? 'Free' : `PKR ${Number(confirmationData.deliveryCharges).toLocaleString('en-PK')}`}</p>
+                            <p className="border-t border-slate-200 pt-2 text-base font-bold text-slate-900"><strong>Total:</strong> PKR {Number(confirmationData.amount).toLocaleString('en-PK')}</p>
                             {confirmationData.ordernote && <p><strong>Note:</strong> {confirmationData.ordernote}</p>}
                           </div>
 
                           {/* Footer */}
-                          <p className="mt-4 text-center text-sm text-white/80 italic">
-                            Thank you for shopping with us! Redirecting to order details page...
-                          </p>
-                        </div>
+                          <button type="button" onClick={() => { dispatch(clearCart()); router.push(WEBSITE_ORDER_DETAILS(confirmationData.order_id)); }} className="w-full rounded-full bg-pink-600 px-5 py-3 font-semibold text-white transition hover:bg-pink-700 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2">
+                            View order details
+                          </button>
+                          <p className="mt-3 text-center text-xs text-slate-500">Thank you for shopping with us! Taking you to your order in a few seconds...</p>
+                        </section>
                       </div>
                     )}
 
@@ -1074,7 +1166,11 @@ const [existingOrder, setExistingOrder] = useState(null);
 
 
                     {/* Submit */}
-                    <ButtonLoading type="submit" text="Place Order" loading={placingOrder} className="w-full bg-black rounded-full cursor-pointer">
+                    {shippingSettingsError && <p role="alert" className="text-sm text-red-600">{shippingSettingsError} Refresh the page to try again.</p>}
+                    {!shippingSettingsLoaded && !shippingSettingsError && <p role="status" className="text-sm text-gray-500">Loading delivery settings…</p>}
+                    {cartVerificationLoading && <p role="status" className="text-sm text-gray-500">Verifying your cart…</p>}
+                    {!cartVerificationLoading && verifiedCartData.length === 0 && <p role="alert" className="text-sm text-red-600">Your cart items are unavailable. Please return to your cart and review them.</p>}
+                    <ButtonLoading type="submit" text="Place My Order" loading={placingOrder} disabled={!shippingSettingsLoaded || Boolean(shippingSettingsError) || cartVerificationLoading || verifiedCartData.length === 0} className="w-full rounded-full bg-pink-600 cursor-pointer hover:bg-pink-700">
 
                     </ButtonLoading>
                   </form>
@@ -1110,8 +1206,8 @@ const [existingOrder, setExistingOrder] = useState(null);
 
 
 
-          <div className="lg:w-[40%] w-full">
-            <div className="bg-white rounded-xl shadow-lg sm:p-6 p-4 sticky top-28">
+          <div className="w-full min-w-0">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 lg:sticky lg:top-24">
               <h4 className="text-lg font-semibold mb-5 border-b pb-2">Order Summary</h4>
               {/* <div className="rounded bg-gray-50 p-5 sticky top-5"> */}
               {/* <h4 className="text-lg font-semibold mb-5">Order Summary</h4> */}
@@ -1123,7 +1219,7 @@ const [existingOrder, setExistingOrder] = useState(null);
                       <tr key={product.variantId}>
                         <td className='p-3'>
                           <div className='flex items-center gap-5'>
-                            <Image src={product.media} width={60} height={60} alt={product.name}
+                            <Image src={product.media || '/assests/images/not-found.png'} width={60} height={60} alt={product.name}
                               className='rounded' />
                             <div>
                               <h4 className='font-medium line-clamp-1'>
@@ -1160,22 +1256,23 @@ const [existingOrder, setExistingOrder] = useState(null);
                         {subTotal.toLocaleString('en-PK', { style: 'currency', currency: 'PKR' })}
                       </td>
                     </tr>
-                    <tr>
-                      <td className="font-medium py-3 text-sm md:text-base">Discount</td>
-                      <td className="text-end py-3 text-sm md:text-base text-red-500 font-medium">
-                        - {discount.toLocaleString('en-PK', { style: 'currency', currency: 'PKR' })}
-                      </td>
-                    </tr>
-                    <tr>
+                    {couponDiscountAmount > 0 && <tr>
                       <td className="font-medium py-3 text-sm md:text-base">Coupon Discount</td>
                       <td className="text-end py-3 text-sm md:text-base text-green-600 font-medium">
                         - {couponDiscountAmount.toLocaleString('en-PK', { style: 'currency', currency: 'PKR' })}
                       </td>
-                    </tr>
+                    </tr>}
                     <tr>
                       <td className="font-medium py-3 text-sm md:text-base">Delivery Charges</td>
                       <td className={`text-end py-3 text-sm md:text-base font-medium ${deliveryCharges === 0 ? 'text-green-600' : 'text-black'}`}>
                         {deliveryCharges === 0 ? '🎉Free' : deliveryCharges.toLocaleString('en-PK', { style: 'currency', currency: 'PKR' })}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td colSpan={2} className="pb-2 text-xs text-muted-foreground">
+                        {freeDeliveryEnabled
+                          ? `Free delivery on orders of Rs. ${freeDeliveryThreshold.toLocaleString('en-PK')} or more.`
+                          : 'Free delivery is currently unavailable.'}
                       </td>
                     </tr>
                     <tr>
@@ -1260,11 +1357,11 @@ const [existingOrder, setExistingOrder] = useState(null);
                   {!isCouponApplied ? (
                     <Form {...couponForm}>
                       <form
-                        className={`flex justify-between gap-5 p-4 bg-white rounded-xl shadow-sm border transition-transform duration-200
+                        className={`flex w-full items-start gap-2 rounded-xl border bg-white p-3 shadow-sm transition-transform duration-200 sm:p-4
           ${couponError ? "animate-shake border-red-500" : "border-gray-100 hover:scale-[1.01]"}`}
                         onSubmit={couponForm.handleSubmit(applyCoupon)}
                       >
-                        <div className="w-[calc(100%-100px)] relative">
+                        <div className="min-w-0 flex-1 relative">
                           <FormField
                             control={couponForm.control}
                             name="code"
@@ -1283,7 +1380,7 @@ const [existingOrder, setExistingOrder] = useState(null);
                             )}
                           />
                         </div>
-                        <div className="w-[100px]">
+                        <div className="w-20 shrink-0 sm:w-24">
                           <ButtonLoading
                             type="submit"
                             text="Apply"

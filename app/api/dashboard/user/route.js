@@ -6,6 +6,7 @@ import ProductModel from "@/models/Product.model";
 import MediaModel from "@/models/Media.model";
 import ProductVariantModel from "@/models/ProductVariant.model";
 import mongoose from "mongoose";
+import { claimGuestOrders } from '@/lib/claimGuestOrders'
 
 export async function GET() {
   try {
@@ -17,21 +18,16 @@ export async function GET() {
 
     // const userId = auth.userId
     const userId = new mongoose.Types.ObjectId(auth.userId)
-    console.log("✅ Authenticated userId:", userId); // <-- server console me dikhega
+    await claimGuestOrders(userId)
+    const recentOrders = await OrderModel.find({ user: userId, deletedAt: null })
+      .sort({ createdAt: -1 })
+      .populate('products.productId', 'name slug')
+      .populate({ path: 'products.variantId', populate: { path: 'media' } })
+      .limit(5)
+      .lean()
 
-    // get recent orders
-const recentOrders = await OrderModel.find({ user: userId }).populate('products.productId', 'name slug').populate({
-  path: 'products.variantId',
-  populate: { path: 'media' }
-}).limit(5).lean()
-
-console.log("📝 Recent Orders Fetched:", recentOrders); // server console me dekho
-
-
-// get total order count
-const totalOrder = await OrderModel.countDocuments({ user: userId })
-
-return response(true, 200, 'Dashboard info.', { recentOrders, totalOrder })
+    const totalOrder = await OrderModel.countDocuments({ user: userId, deletedAt: null })
+    return response(true, 200, 'Dashboard info.', { recentOrders, totalOrder })
 
   } catch (error) {
     return catchError(error)

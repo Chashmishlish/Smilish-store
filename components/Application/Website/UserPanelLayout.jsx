@@ -22,19 +22,19 @@ import UserPanelNavigation from "./UserPanelNavigation";
 
 const UserPanelLayout = ({ children }) => {
   return (
-    <div className="flex flex-wrap lg:flex-nowrap gap-8 lg:px-20 px-5 my-16">
+    <div className="mx-auto flex max-w-[1440px] flex-wrap gap-5 px-4 py-8 sm:px-7 sm:py-10 lg:flex-nowrap lg:gap-7 lg:px-12 lg:py-12">
       {/* Sidebar */}
-      <div className="lg:w-64 w-full lg:mb-0 mb-6">
-        <div className="lg:sticky top-28">
-          <div className="backdrop-blur-xl bg-white/70 shadow-xl rounded-2xl border border-white/30 transition-all duration-300 hover:shadow-2xl hover:bg-white/90">
+      <div className="w-full lg:w-64 lg:shrink-0">
+        <div className="lg:sticky lg:top-28">
+          <div className="overflow-hidden rounded-2xl border border-[#eee7e3] bg-white shadow-sm">
             <UserPanelNavigation />
           </div>
         </div>
       </div>
 
       {/* Right Content */}
-      <div className="w-full lg:flex-1">
-        <div className="backdrop-blur-xl bg-white/70 shadow-lg rounded-2xl border border-white/30 p-6 transition-all duration-300 hover:shadow-2xl hover:bg-white/90">
+      <div className="w-full min-w-0 lg:flex-1">
+        <div className="rounded-2xl border border-[#eee7e3] bg-[#fffdfb] p-4 shadow-sm sm:p-6 lg:p-7">
           {children}
         </div>
       </div>

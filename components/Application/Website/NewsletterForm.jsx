@@ -1,17 +1,29 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import axios from 'axios'
 import Link from 'next/link'
 import { Mail, ArrowRight, X } from 'lucide-react'
 
 export default function NewsletterForm() {
+  const [homepageSettings, setHomepageSettings] = useState(null)
   const [email, setEmail] = useState('')
   const [consent, setConsent] = useState(false)
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState(null)
   const [showForm, setShowForm] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    axios.get('/api/homepage/settings')
+      .then(({ data }) => {
+        if (!data.success) throw new Error(data.message || 'Newsletter settings could not be loaded.')
+        if (active) setHomepageSettings(data.data)
+      })
+      .catch((error) => console.error('Newsletter settings error:', error.message))
+    return () => { active = false }
+  }, [])
 
   // Handle newsletter subscription
   const handleSubmit = async (event) => {
@@ -46,6 +58,8 @@ export default function NewsletterForm() {
     }
   }
 
+  if (homepageSettings?.showNewsletter === false) return null
+
   return (
     <section className="mx-auto my-6 w-full max-w-7xl px-4 sm:my-8 sm:px-7 lg:px-10">
       <div className="rounded-2xl border border-[#f0e5e7] bg-[#fcf8f7] px-5 py-5 sm:px-8 sm:py-6">
@@ -56,11 +70,11 @@ export default function NewsletterForm() {
           {/* Left side: Newsletter text */}
           <div className="text-center sm:text-left">
             <h2 className="text-lg font-semibold tracking-tight text-[#292329] sm:text-xl">
-              A little more lovely in your inbox.
+              {homepageSettings?.newsletterHeadline || 'A little more lovely in your inbox.'}
             </h2>
 
             <p className="mt-1 text-xs text-gray-500 sm:text-sm">
-              Stay connected with all things lovely from Smilish.
+              {homepageSettings?.newsletterDescription || 'Stay connected with all things lovely from Smilish.'}
             </p>
           </div>
 

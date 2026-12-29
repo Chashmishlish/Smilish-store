@@ -5,6 +5,7 @@ import DatatableWrapper from '@/components/Application/Admin/DatatableWrapper'
 import DeleteAction from '@/components/Application/Admin/DeleteAction'
 import EditAction from '@/components/Application/Admin/EditAction'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { DT_CATEGORY_COLUMN } from '@/lib/column'
 import { columnConfig } from '@/lib/helperFunction'
@@ -16,10 +17,46 @@ import PublishIcon from '@mui/icons-material/Publish'
 import DraftsIcon from '@mui/icons-material/Drafts'
 import axios from 'axios'
 import Link from 'next/link'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { FiPlus } from 'react-icons/fi'
 import { useQueryClient } from '@tanstack/react-query'
 import { showToast } from '@/lib/showToast'
+
+function DisplayOrderCell({ row, onSave }) {
+  const [value, setValue] = useState(String(row.original.sortOrder ?? 0))
+  const [saving, setSaving] = useState(false)
+
+  const save = async () => {
+    const nextValue = Number(value)
+    if (!Number.isInteger(nextValue) || nextValue < 0) {
+      setValue(String(row.original.sortOrder ?? 0))
+      showToast('error', 'Display order must be a whole number of 0 or more.')
+      return
+    }
+    if (nextValue === Number(row.original.sortOrder ?? 0)) return
+    setSaving(true)
+    const saved = await onSave(row.original._id, nextValue)
+    setSaving(false)
+    if (!saved) setValue(String(row.original.sortOrder ?? 0))
+  }
+
+  return (
+    <Input
+      aria-label={`Display order for ${row.original.name}`}
+      type="number"
+      min="0"
+      step="1"
+      value={value}
+      disabled={saving}
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={save}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur()
+      }}
+      className="h-8 w-24"
+    />
+  )
+}
 
 export default function CategoryManager({ mode }) {
   const isParentManager = mode === 'parents'
@@ -67,7 +104,30 @@ export default function CategoryManager({ mode }) {
     }
   }, [queryClient])
 
-  const columns = useMemo(() => columnConfig(DT_CATEGORY_COLUMN), [])
+  const saveDisplayOrder = useCallback(async (id, sortOrder) => {
+    try {
+      const { data: result } = await axios.patch('/api/category/sort-order', { id, sortOrder })
+      if (!result.success) throw new Error(result.message)
+      showToast('success', 'Display order updated.')
+      await queryClient.invalidateQueries({ queryKey: ['subcategory-data'] })
+      await queryClient.invalidateQueries({ queryKey: ['category-data'] })
+      return true
+    } catch (error) {
+      showToast('error', error.response?.data?.message || error.message)
+      return false
+    }
+  }, [queryClient])
+
+  const columns = useMemo(() => {
+    const configuredColumns = columnConfig(DT_CATEGORY_COLUMN)
+    if (!isParentManager) {
+      const displayOrderColumn = configuredColumns.find((column) => column.accessorKey === 'sortOrder')
+      if (displayOrderColumn) {
+        displayOrderColumn.Cell = ({ row }) => <DisplayOrderCell row={row} onSave={saveDisplayOrder} />
+      }
+    }
+    return configuredColumns
+  }, [isParentManager, saveDisplayOrder])
 
   const action = useCallback((row, deleteType, handleDelete) => {
     const category = row.original

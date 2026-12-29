@@ -345,6 +345,15 @@ try {
                     </td>
                   </tr>
                   <tr>
+                    <td className="font-medium py-2">Delivery Charges</td>
+                    <td className="text-end py-2">
+                      {(Number(orderData?.deliveryCharges) || 0).toLocaleString('en-PK', {
+                        style: 'currency',
+                        currency: 'PKR'
+                      })}
+                    </td>
+                  </tr>
+                  <tr>
                     <td className="font-medium py-2 text-lg">Total</td>
                     <td className="text-end py-2 text-lg font-semibold text-green-600 dark:text-green-400">
                       {orderData?.totalAmount.toLocaleString('en-PK', {

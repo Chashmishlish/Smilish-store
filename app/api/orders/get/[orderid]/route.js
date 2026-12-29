@@ -20,9 +20,6 @@ export async function GET(request, { params }) {
             populate: { path: 'media' }
         }).lean()
 
-        console.log("CHECKING: ",orderData.ordernote); // check yahan kya aa raha
-
-
         if (!orderData) {
             return response(false, 404, 'Order not found.')
         }

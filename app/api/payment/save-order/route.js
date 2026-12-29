@@ -10,6 +10,10 @@ import CouponModel from '@/models/Coupon.model'
 import { getEffectiveVariantPrice } from '@/lib/productPricing'
 import { isVariantCombinationValid } from '@/lib/productSchemas'
 import { getPublicCategories } from '@/lib/categoryVisibility'
+import HomepageSettingsModel from '@/models/HomepageSettings.model'
+import { calculateDeliveryCharges } from '@/lib/shipping'
+import { notifyAdminsOfNewOrder, notifyCustomerOfNewOrder } from '@/lib/orderNotifications'
+import { isAuthenticated } from '@/lib/authentication'
 import z from "zod";
 import mongoose from "mongoose";
 // import mongoose from "mongoose"; // ✅ added for ObjectId conversion
@@ -48,6 +52,11 @@ const orderSchema = zSchema
     paymentMethod: true,
   })
   .extend({
+    altPhone: z.string().regex(/^(?:\+92|0)?[0-9]{10}$/, 'Invalid alternate phone number format').optional().or(z.literal('')),
+    pincode: z.string().regex(/^[0-9]{5}$/, 'Postal code must be 5 digits').optional().or(z.literal('')),
+    landmark: z.string().min(2).max(100).optional().or(z.literal('')),
+    street: z.string().optional(),
+    apartment: z.string().optional(),
     user_id: z.string().optional(),
     subTotal: z.number().nonnegative().optional(),
     discount: z.number().nonnegative().optional(),
@@ -67,6 +76,7 @@ if (!validate.success) {
 }
 
 const validatedData = validate.data;
+const auth = await isAuthenticated('user')
 const publicCategories = await getPublicCategories()
 const publicCategoryIds = publicCategories.map((category) => category._id)
 const productIds = [...new Set(validatedData.products.map((product) => product.productId.toLowerCase()))]
@@ -145,7 +155,14 @@ if (couponCode) {
   }
   couponDiscountAmount = roundMoney(subTotal * discountPercent / 100)
 }
-const deliveryCharges = subTotal >= 2000 ? 0 : 200
+const homepageSettings = await HomepageSettingsModel.findOne({ key: 'home' })
+  .select('freeDeliveryEnabled freeDeliveryThreshold')
+  .lean()
+const deliveryCharges = calculateDeliveryCharges(
+  subTotal,
+  Boolean(homepageSettings?.freeDeliveryEnabled),
+  homepageSettings?.freeDeliveryThreshold
+)
 const discount = 0
 const totalAmount = roundMoney(Math.max(0, subTotal - couponDiscountAmount + deliveryCharges))
 
@@ -153,7 +170,7 @@ const totalAmount = roundMoney(Math.max(0, subTotal - couponDiscountAmount + del
 const newOrder = await OrderModel.create({
   // user: validatedData.user_id,
   // user: validatedData.user_id ? new mongoose.Types.ObjectId(validatedData.user_id) : null,
-    user: validatedData.user_id ? new mongoose.Types.ObjectId(validatedData.user_id) : undefined,
+    user: auth.isAuth ? new mongoose.Types.ObjectId(auth.userId) : undefined,
   firstName: validatedData.firstName,
   lastName: validatedData.lastName,
   email: validatedData.email,
@@ -170,6 +187,7 @@ const newOrder = await OrderModel.create({
  ordernote: validatedData.ordernote || '',
    products: orderProducts,
   subTotal,
+   deliveryCharges,
   discount,
   couponDiscountAmount,
   couponCode,
@@ -178,6 +196,12 @@ const newOrder = await OrderModel.create({
   paymentMethod: validatedData.paymentMethod,
   status: 'pending',
 });
+
+    try {
+      await Promise.all([notifyAdminsOfNewOrder(newOrder), notifyCustomerOfNewOrder(newOrder)])
+    } catch (notificationError) {
+      console.error('Admin order notification failed:', notificationError?.message)
+    }
 
  // Send order confirmation email
     try {

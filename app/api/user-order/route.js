@@ -3,9 +3,7 @@ import { catchError, response } from "@/lib/helperFunction";
 import { isAuthenticated } from "@/lib/authentication";
 import mongoose from "mongoose";
 import OrderModel from "@/models/Order.model";
-import ProductModel from "@/models/Product.model";
-import MediaModel from "@/models/Media.model";
-import ProductVariantModel from "@/models/ProductVariant.model";
+import { claimGuestOrders } from '@/lib/claimGuestOrders'
 
 export async function GET() {
   try {
@@ -15,15 +13,16 @@ export async function GET() {
       return response(false, 401, 'Unauthorized')
     }
 
-    // const userId = auth.userId
     const userId = new mongoose.Types.ObjectId(auth.userId)
+    await claimGuestOrders(userId)
 
-const orders = await OrderModel.find({ user: userId }).populate('products.productId', 'name slug').populate({
-  path: 'products.variantId',
-  populate: { path: 'media' }
-}).lean()
+    const orders = await OrderModel.find({ user: userId, deletedAt: null })
+      .sort({ createdAt: -1 })
+      .populate('products.productId', 'name slug')
+      .populate({ path: 'products.variantId', populate: { path: 'media' } })
+      .lean()
 
-return response(true, 200, 'Order info.', orders )
+    return response(true, 200, 'Order info.', orders)
 
   } catch (error) {
     return catchError(error)

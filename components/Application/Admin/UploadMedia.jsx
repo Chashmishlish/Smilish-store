@@ -5,7 +5,7 @@ import { FiPlus } from "react-icons/fi";
 import { showToast } from '@/lib/showToast';
 import axios from 'axios';
 
-const UploadMedia = ({ isMultiple, queryClient }) => { 
+const UploadMedia = ({ isMultiple, queryClient, onUploaded, buttonLabel = 'Upload Media', sources = ['local', 'url', 'camera', 'unsplash', 'instagram', 'facebook', 'google_drive', 'shutterstock', 'istock', 'getty', 'dropbox'] }) => { 
 
 const handleOnError = (error) => {
     showToast('error' , error.statusText)
@@ -34,6 +34,7 @@ const handleOnQueuesEnd = async (results) => {
             queryClient.invalidateQueries({ queryKey: ['media-data'] })
             queryClient.invalidateQueries({ queryKey: ['MediaModel'] })
             showToast('success' , mediaUploadResponse.message)
+            onUploaded?.(mediaUploadResponse.data || [])
 
         } catch (error) {
             showToast('error', error.message)
@@ -57,13 +58,13 @@ const handleOnQueuesEnd = async (results) => {
         }}
         options={{
             multiple: isMultiple,
-            sources: ['local', 'url', 'camera', 'unsplash', 'instagram', 'facebook', 'google_drive', 'shutterstock', 'istock', 'getty', 'dropbox', ],
+            sources,
         }}
         >
         {({ open }) => (
             <Button type="button" onClick={() => open()}>
             <FiPlus />
-            Upload Media
+            {buttonLabel}
             </Button>
         )}
         </CldUploadWidget>

@@ -9,6 +9,7 @@ export const ADMIN_MEDIA_EDIT = (id) => id? `/admin/media/edit/${id}` : ''
 export const ADMIN_CATEGORY_ADD = '/admin/category/add'
 export const ADMIN_CATEGORY_SHOW = '/admin/category'
 export const ADMIN_CATEGORY_PARENT_SHOW = '/admin/category/parents'
+export const ADMIN_CATEGORY_PARENT_ADD = '/admin/category/parents/add'
 export const ADMIN_CATEGORY_EDIT = (id) => id ? `/admin/category/edit/${id}` : "";
 
 
@@ -43,6 +44,7 @@ export const ADMIN_COUPON_EDIT = (id) => id ? `/admin/coupon/edit/${id}` : "";
 // customer routes
 export const ADMIN_CUSTOMERS_SHOW = '/admin/customers'
 export const ADMIN_NEWSLETTER_SHOW = '/admin/newsletter'
+export const ADMIN_NOTIFICATION_SHOW = '/admin/notifications'
 
 // Review routes
 export const ADMIN_REVIEW_SHOW = '/admin/review'

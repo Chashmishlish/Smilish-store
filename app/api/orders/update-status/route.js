@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/databaseConnection";
 import { catchError, response } from "@/lib/helperFunction";
 import OrderModel from "@/models/Order.model";
 import sendMail from "@/lib/sendMail";
+import { notifyCustomerOfOrderStatus } from "@/lib/orderNotifications";
 
 export async function PUT(request) {
     try {
@@ -26,6 +27,14 @@ export async function PUT(request) {
                 const oldStatus = orderData.status
                 orderData.status = status
                 await orderData.save()
+
+                if (oldStatus !== status) {
+                    try {
+                        await notifyCustomerOfOrderStatus(orderData, status)
+                    } catch (notificationError) {
+                        console.error('Customer order notification failed:', notificationError?.message)
+                    }
+                }
 
                 // Send status update email to user (fire-and-forget)
                 try {

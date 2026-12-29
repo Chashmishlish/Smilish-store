@@ -1,69 +1,46 @@
-import { connectDB } from "@/lib/databaseConnection"
-import { catchError, response } from "@/lib/helperFunction"
-import ReviewModel from "@/models/Review.model"
-import mongoose from "mongoose";
+import { connectDB } from '@/lib/databaseConnection'
+import { catchError, response } from '@/lib/helperFunction'
+import ReviewModel from '@/models/Review.model'
+import mongoose from 'mongoose'
 
 export async function GET(request) {
-    try {
-        await connectDB()
-        const searchParams = request.nextUrl.searchParams
-        const productId = searchParams.get('productId')
-        const page = parseInt(searchParams.get('page')) || 0
-        const limit = 5  //rating limit
-        const skip = page * limit
+  try {
+    await connectDB()
+    const params = request.nextUrl.searchParams
+    const productId = params.get('productId')
+    if (!mongoose.Types.ObjectId.isValid(productId || '')) return response(false, 400, 'Product id is invalid.')
 
-        let matchQuery = {
-            deletedAt: null,
-            product: new mongoose.Types.ObjectId(productId)
-        }
+    const page = Math.max(0, Number.parseInt(params.get('page') || '0', 10) || 0)
+    const limit = 5
+    const match = { product: productId, deletedAt: null }
+    const reviewData = await ReviewModel.find(match)
+      .sort({ createdAt: -1 })
+      .skip(page * limit)
+      .limit(limit + 1)
+      .populate('user', 'name avatar')
+      .populate('images', 'secure_url alt')
+      .lean()
 
-        // aggregation
-        const aggregation = [
-            {
-                $match: matchQuery   // ✅ sirf is product ke reviews
-            },
-            {
-                $lookup: {
-                    from: "users",
-                    localField: "user",
-                    foreignField: "_id",
-                    as: "userData"
-                }
-            },
-            {
-                $unwind: { path: "$userData", preserveNullAndEmptyArrays: true }
-            },
-            { $sort: { createdAt: -1 } },
-            { $skip: skip },
-            { $limit: limit + 1 },
-            {
-                $project: {
-                    _id: 1,
-                    reviewedBy: "$userData.name",
-                    avatar: "$userData.avatar",
-                    rating: 1,
-                    title: 1,
-                    review: 1,
-                    createdAt: 1
-                }
-            },
+    const hasMore = reviewData.length > limit
+    const reviews = reviewData.slice(0, limit).map((review) => ({
+      _id: review._id,
+      reviewedBy: review.user?.name || 'Customer',
+      avatar: review.user?.avatar,
+      rating: review.rating,
+      title: review.title,
+      review: review.review,
+      images: review.images || [],
+      verifiedPurchase: Boolean(review.verifiedPurchase),
+      createdAt: review.createdAt,
+    }))
+    const totalReview = await ReviewModel.countDocuments(match)
 
-        ]
-
-        const reviews = await ReviewModel.aggregate(aggregation)
-        const totalReview = await ReviewModel.countDocuments(matchQuery)
-        // const totalReview = await ReviewModel.countDocuments({matchQuery})
-
-        // check if more data exists
-        let nextPage = null
-        if (reviews.length > limit) {
-            nextPage = page + 1
-            reviews.pop()
-        }
-
-        return response(true, 200, 'Review data.', { reviews, nextPage, totalReview })
-
-    } catch (error) {
-        return catchError(error)
-    }
+    return response(true, 200, 'Review data.', {
+      reviews,
+      nextPage: hasMore ? page + 1 : null,
+      totalReview,
+    })
+  } catch (error) {
+    return catchError(error)
+  }
 }

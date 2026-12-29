@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/databaseConnection"
 import { catchError, response } from "@/lib/helperFunction"
 import { zSchema } from "@/lib/zodSchema"
 import ReviewModel from "@/models/Review.model"
+import { notifyAdminsOfReview } from '@/lib/orderNotifications'
 
 export async function POST(request) {
     try {
@@ -15,7 +16,6 @@ export async function POST(request) {
         const payload = await request.json()
         const schema = zSchema.pick({
             product: true,
-            userId: true,
             rating: true,
             title: true,
             review: true,
@@ -26,17 +26,22 @@ export async function POST(request) {
             return response(false, 400, 'Invalid or missing field.', validate.error)
         }
 
-        const { product, userId, rating, title, review } = validate.data
+        const { product, rating, title, review } = validate.data
 
         const newReview = new ReviewModel({
             product: product,
-            user: userId,
+            user: auth.userId,
             rating: rating,
             title: title,
             review: review,
         })
 
         await newReview.save()
+        try {
+            await notifyAdminsOfReview(newReview)
+        } catch (notificationError) {
+            console.error('Admin review notification failed:', notificationError?.message)
+        }
         return response(true, 200, 'Your review submitted successfully.')
 
     } catch (error) {

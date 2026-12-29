@@ -47,6 +47,20 @@ const userSchema = new mongoose.Schema({
         type: String,
         trim: true
     },
+    checkoutDetails: {
+        firstName: { type: String, trim: true, default: '' },
+        lastName: { type: String, trim: true, default: '' },
+        phone: { type: String, trim: true, default: '' },
+        altPhone: { type: String, trim: true, default: '' },
+        address: { type: String, trim: true, default: '' },
+        apartment: { type: String, trim: true, default: '' },
+        street: { type: String, trim: true, default: '' },
+        country: { type: String, trim: true, default: '' },
+        state: { type: String, trim: true, default: '' },
+        city: { type: String, trim: true, default: '' },
+        pincode: { type: String, trim: true, default: '' },
+        landmark: { type: String, trim: true, default: '' },
+    },
     deletedAt:{
         type: Date,
         default: null,
@@ -68,6 +82,11 @@ userSchema.methods = {
     }
 }
 
-const UserModel =mongoose.models.User || mongoose.model('User', userSchema, 'users')
+const cachedUserModel = mongoose.models.User
+if (cachedUserModel && !cachedUserModel.schema.path('checkoutDetails')) {
+    cachedUserModel.schema.add({ checkoutDetails: userSchema.obj.checkoutDetails })
+}
+
+const UserModel = cachedUserModel || mongoose.model('User', userSchema, 'users')
 export default UserModel
 

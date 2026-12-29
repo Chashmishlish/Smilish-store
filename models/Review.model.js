@@ -11,6 +11,16 @@ const reviewSchema = new mongoose.Schema({
         ref: 'User',
         required: true,
     },
+    order: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Order',
+        default: null,
+    },
+    verifiedPurchase: {
+        type: Boolean,
+        default: false,
+        index: true,
+    },
     rating: {
         type: Number,
         required: true,
@@ -18,20 +28,36 @@ const reviewSchema = new mongoose.Schema({
    
     title: {
         type: String,
-        required: true,
+        default: '',
     },
     review: {
         type: String,
-        required: true,
+        default: '',
     },
+    images: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Media',
+    }],
     deletedAt:{
         type: Date,
-        default: null, 
+        default: null,
         index: true
     },
-    
 }, { timestamps: true })
 
+reviewSchema.index(
+    { product: 1, user: 1 },
+    { unique: true, partialFilterExpression: { verifiedPurchase: true, deletedAt: null } }
+)
 
-const ReviewModel = mongoose.models.Review || mongoose.model('Review', reviewSchema, 'reviews')
+
+const cachedReviewModel = mongoose.models.Review
+if (cachedReviewModel) {
+    const newPaths = Object.fromEntries(
+        Object.entries(reviewSchema.obj).filter(([path]) => !cachedReviewModel.schema.path(path))
+    )
+    if (Object.keys(newPaths).length) cachedReviewModel.schema.add(newPaths)
+}
+
+const ReviewModel = cachedReviewModel || mongoose.model('Review', reviewSchema, 'reviews')
 export default ReviewModel

@@ -10,6 +10,7 @@ import Image from 'next/image'
 import logoBlack from '@/public/assests/images/logo-black.png'
 import logoWhite from '@/public/assests/images/logo-white.png'
 import AdminMobileSearch from './AdminMobileSearch'
+import AdminNotificationBell from './AdminNotificationBell'
 
 const Topbar = () => {
     const {toggleSidebar} = useSidebar()
@@ -37,6 +38,7 @@ const Topbar = () => {
 
         <div className='flex items-center gap-1.5 sm:gap-2'>
             <AdminMobileSearch/>
+            <AdminNotificationBell />
             <ThemeSwitch/>
             <UserDropdown/>
             <Button onClick={toggleSidebar} type="button" size="icon" className="ms-2 md:hidden ">

@@ -4,6 +4,7 @@ import DatatableWrapper from '@/components/Application/Admin/DatatableWrapper';
 import DeleteAction from '@/components/Application/Admin/DeleteAction';
 import EditAction from '@/components/Application/Admin/EditAction';
 import ViewAction from '@/components/Application/Admin/ViewAction';
+import OrderStatusEditor from '@/components/Application/Admin/OrderStatusEditor';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import {  DT_ORDER_COLUMN } from '@/lib/column';
@@ -21,7 +22,17 @@ const breadcrumbData = [
 const showOrder = () => {
 
     const columns = useMemo(() => {
-        return columnConfig(DT_ORDER_COLUMN)
+        return columnConfig([
+            {
+                id: 'status',
+                accessorKey: 'status',
+                header: 'Status',
+                enableColumnFilter: false,
+                enableSorting: false,
+                Cell: ({ row }) => <OrderStatusEditor order={row.original} />,
+            },
+            ...DT_ORDER_COLUMN,
+        ])
     }, [] )
 
     const action = useCallback((row, deleteType, handleDelete) => {
@@ -62,4 +73,4 @@ const showOrder = () => {
 }
 
 export default showOrder
-// file: lib/ column .js 
+// file: lib/ column .js

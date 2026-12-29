@@ -16,11 +16,6 @@ import {
 import { WEBSITE_SHOP } from '@/routes/WebsiteRoute'
 import { isVideoMediaUrl } from '@/lib/media'
 import { buildCategoryTree } from '@/lib/categoryTree'
-import {
-  getWishlist,
-  saveWishlist,
-  wishlistEventName,
-} from '@/lib/wishlist'
 
 function getProductImage(product) {
   const media = product?.media
@@ -47,6 +42,8 @@ function getCategorySlug(category) {
 }
 
 function getCategoryImagePath(category, type = 'subcategory') {
+  if (category?.image?.secure_url) return category.image.secure_url
+
   const slug = getCategorySlug(category)
 
   if (type === 'main') {
@@ -223,25 +220,6 @@ export default function HomeLanding() {
     }
   }, [])
 
-  // Keep the homepage wishlist in sync with the shared wishlist storage.
-  useEffect(() => {
-    const syncWishlist = () => {
-      setWishlisted(
-        getWishlist()
-          .map((item) => item._id)
-          .filter(Boolean)
-      )
-    }
-
-    syncWishlist()
-
-    window.addEventListener(wishlistEventName(), syncWishlist)
-
-    return () => {
-      window.removeEventListener(wishlistEventName(), syncWishlist)
-    }
-  }, [])
-
   useEffect(() => {
     let ticking = false
 
@@ -268,14 +246,37 @@ export default function HomeLanding() {
   }, [])
 
   const settings = homepage?.settings
-  const rootCategories = buildCategoryTree(homepage?.categories || [])
+  const managedCategoryImages = [
+    ...(settings?.categoryImageOverrides || []),
+    ...(settings?.subcategoryImageOverrides || []),
+  ]
+  const subcategoryImages = new Map(managedCategoryImages
+    .map((item) => {
+      const categoryId = item.category?._id || item.category
+      return [String(categoryId), item.media]
+    })
+    .filter(([, media]) => media?.secure_url))
+  const categoriesWithManagedImages = (homepage?.categories || []).map((category) => ({
+    ...category,
+    image: subcategoryImages.get(String(category._id)) || category.image,
+  }))
+  const allRootCategories = buildCategoryTree(categoriesWithManagedImages)
+  const rootsById = new Map(allRootCategories.map((category) => [String(category._id), category]))
+  const rootCategories = settings?.useFeaturedCategories
+    ? (settings.featuredCategoryIds || []).map((id) => rootsById.get(String(id))).filter(Boolean)
+    : allRootCategories
 
-  const subCategories = collectSubcategories(
+  const allSubcategories = collectSubcategories(
+    allRootCategories.flatMap((category) => category.children || [])
+  )
+  const subcategoriesById = new Map(allSubcategories.map((category) => [String(category._id), category]))
+  const subCategories = settings?.useFeaturedSubcategories
+    ? (settings.featuredSubcategoryIds || []).map((id) => subcategoriesById.get(String(id))).filter(Boolean)
+    : collectSubcategories(
     rootCategories.flatMap((category) => category.children || [])
   )
 
-  // EDIT BANNER PICTURES HERE.
-  const bannerImages = [
+  const defaultBannerImages = [
     '/assests/images/banners/banner-1.jpg',
     '/assests/images/banners/banner-2.jpg',
     '/assests/images/banners/banner-3.jpg',
@@ -283,12 +284,28 @@ export default function HomeLanding() {
     '/assests/images/banners/banner-5.jpg',
     '/assests/images/banners/banner-6.jpg',
   ]
-
-  const bannerSlots = bannerImages.map((image, index) => ({
-    _id: `banner-${index}`,
-    name: 'Smilish collection',
-    media: [image],
-  }))
+  const managedBannerMedia = (settings?.bannerMedia || []).filter((media) => media?.secure_url)
+  const bannerSlots = managedBannerMedia.length
+    ? managedBannerMedia.map((media, index) => ({
+      _id: media._id || `managed-banner-${index}`,
+      name: media.alt || 'Smilish collection',
+      media: [media.secure_url],
+    }))
+    : defaultBannerImages.map((image, index) => ({
+      _id: `banner-${index}`,
+      name: 'Smilish collection',
+      media: [image],
+    }))
+  const marqueeMessages = [
+    settings?.marqueeText,
+    settings?.freeDeliveryEnabled
+      ? `Free delivery on orders Rs. ${Number(settings.freeDeliveryThreshold || 2000).toLocaleString('en-PK')} and above`
+      : '',
+  ].filter(Boolean)
+  const marqueeHrefs = settings?.marqueeHrefs?.length
+    ? settings.marqueeHrefs
+    : [settings?.marqueeHref || WEBSITE_SHOP]
+  const marqueeLinkCount = Math.max(marqueeMessages.length, marqueeHrefs.length)
 
   const products = homepage?.products || []
 
@@ -320,60 +337,12 @@ export default function HomeLanding() {
     })
   }
 
-  // Save or remove the complete product in the shared wishlist.
   const toggleWishlist = (productId) => {
-    const product = products.find((item) => item._id === productId)
-
-    if (!product?._id) return
-
-    const currentWishlist = getWishlist()
-
-    const alreadySaved = currentWishlist.some(
-      (item) => item._id === productId
+    setWishlisted((current) =>
+      current.includes(productId)
+        ? current.filter((id) => id !== productId)
+        : [...current, productId]
     )
-
-    const nextWishlist = alreadySaved
-      ? currentWishlist.filter((item) => item._id !== productId)
-      : [
-          ...currentWishlist,
-          {
-            _id: product._id,
-            name: product.name,
-            slug: product.slug,
-            sellingPrice:
-              product.sellingPrice ??
-              product.salePrice ??
-              product.finalPrice ??
-              product.price ??
-              product.regularPrice ??
-              product.basePrice,
-            media: (
-              Array.isArray(product.media) && product.media.length
-                ? product.media
-                : product.image?.secure_url
-                  ? [product.image]
-                  : []
-            )
-              .map((item) => {
-                if (typeof item === 'string') {
-                  return {
-                    secure_url: item,
-                    alt: product.name,
-                    title: product.name,
-                  }
-                }
-
-                return {
-                  secure_url: item?.secure_url,
-                  alt: item?.alt,
-                  title: item?.title,
-                }
-              })
-              .filter((item) => item.secure_url),
-          },
-        ]
-
-    saveWishlist(nextWishlist)
   }
 
   useEffect(() => {
@@ -388,23 +357,86 @@ export default function HomeLanding() {
 
   const coupleScale = 1 - scrollProgress * 0.38
   const coupleOpacity = 1 - scrollProgress * 0.85
+  const renderCustomSections = (placement) => settings?.customSections
+    ?.filter((section) => section.enabled && (section.placement || 'after-hero') === placement)
+    ?.map((section) => {
+      const imageUrl = section.imageMedia?.secure_url
+      const centered = section.layout === 'centered'
+      const imageOnLeft = section.layout === 'image-left'
+      const imagePositionClass = {
+        top: 'object-top',
+        center: 'object-center',
+        bottom: 'object-bottom',
+      }[section.imagePosition] || 'object-center'
+      const content = (
+        <div className={`flex flex-col justify-center ${centered ? 'mx-auto max-w-3xl items-center text-center' : 'items-start'}`}>
+          {section.eyebrow && <p className="mb-4 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#a75e70]">{section.eyebrow}</p>}
+          <h2 className="text-3xl font-semibold leading-tight tracking-[-0.04em] text-[#292326] sm:text-4xl lg:text-5xl">{section.title}</h2>
+          {section.description && <p className={`mt-5 whitespace-pre-line text-sm leading-7 text-[#76676c] sm:text-base sm:leading-8 ${centered ? 'max-w-2xl' : 'max-w-xl'}`}>{section.description}</p>}
+          {section.buttonLabel && (
+            <Link href={section.buttonHref || WEBSITE_SHOP} className="mt-7 inline-flex items-center gap-4 rounded-full bg-[#a75e70] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#914d60]">
+              {section.buttonLabel}<ArrowRight size={16} />
+            </Link>
+          )}
+        </div>
+      )
+
+      return (
+        <section key={section.id} className="px-4 py-10 sm:px-7 sm:py-14 lg:px-12 lg:py-16">
+          <div className={`mx-auto max-w-[1440px] overflow-hidden rounded-[26px] border border-[#eee5e0] bg-[#fbf7f2] sm:rounded-[34px] ${centered ? 'p-6 sm:p-10 lg:p-14' : 'grid gap-7 p-5 sm:p-8 lg:grid-cols-2 lg:items-center lg:gap-12 lg:p-12'}`}>
+            {centered ? (
+              <>
+                {imageUrl && <div className="relative mx-auto mb-8 aspect-[16/7] w-full max-w-5xl overflow-hidden rounded-2xl bg-[#eee5e0] sm:mb-10 sm:rounded-3xl"><Image src={imageUrl} alt={section.imageMedia?.alt || section.title} fill unoptimized sizes="(min-width: 1024px) 1000px, 90vw" className={`object-cover ${imagePositionClass}`} /></div>}
+                {content}
+              </>
+            ) : (
+              <>
+                {imageUrl && <div className={`relative aspect-[4/3] overflow-hidden rounded-2xl bg-[#eee5e0] sm:rounded-3xl ${imageOnLeft ? 'order-1 lg:order-1' : 'order-2 lg:order-2'}`}><Image src={imageUrl} alt={section.imageMedia?.alt || section.title} fill unoptimized sizes="(min-width: 1024px) 600px, 90vw" className={`object-cover ${imagePositionClass}`} /></div>}
+                <div className={`${imageOnLeft ? 'order-2 lg:order-2' : 'order-1 lg:order-1'} ${imageUrl ? '' : 'lg:col-span-2'}`}>{content}</div>
+              </>
+            )}
+          </div>
+        </section>
+      )
+    })
 
   return (
     <div className="overflow-hidden bg-[#faf9f6] text-[#20211f]">
+      {settings?.marqueeEnabled && marqueeMessages.length > 0 && (
+        <div className="overflow-hidden bg-[#a75e70] py-2.5 text-white">
+          <div className="overflow-hidden">
+            <div className="homepage-marquee-track flex w-max items-center gap-12 whitespace-nowrap text-xs font-semibold tracking-wide sm:text-sm" style={{ '--homepage-marquee-duration': `${Math.max(15, Math.min(120, Number(settings?.marqueeDurationSeconds) || 45))}s` }}>
+              {[0, 1, 2, 3].map((copy) => (
+                <span key={copy} aria-hidden={copy > 0} className="flex items-center gap-12">
+                  {Array.from({ length: marqueeLinkCount }, (_, index) => (
+                    <Link
+                      key={`${copy}-${index}`}
+                      href={marqueeHrefs[index % marqueeHrefs.length]}
+                      className="inline-flex items-center gap-12"
+                    >
+                      {marqueeMessages[index % marqueeMessages.length]}<span aria-hidden="true">✦</span>
+                    </Link>
+                  ))}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
-      {/* HERO SECTION */}
+      {settings?.showHero !== false && (
       <section className="px-3 pb-10 pt-4 sm:px-6 sm:pb-14 lg:px-10 lg:pt-7">
         <div
           ref={heroRef}
-          className="relative isolate mx-auto min-h-[650px] max-w-[1500px] overflow-hidden rounded-[30px] border border-white/80 bg-gradient-to-br from-[#fff9f7] via-[#f9edf0] to-[#f1e7e9] shadow-[0_25px_80px_rgba(119,73,87,0.10)] sm:min-h-[700px] sm:rounded-[42px]"
+          className={`relative isolate mx-auto min-h-[650px] max-w-[1500px] overflow-hidden rounded-[30px] border border-white/80 bg-gradient-to-br from-[#fff9f7] via-[#f9edf0] to-[#f1e7e9] shadow-[0_25px_80px_rgba(119,73,87,0.10)] sm:min-h-[700px] sm:rounded-[42px]`}
         >
           <div className="pointer-events-none absolute -left-24 top-16 size-80 rounded-full bg-[#edcbd4]/45 blur-[90px]" />
           <div className="pointer-events-none absolute -right-16 bottom-0 size-[450px] rounded-full bg-[#e6c6cf]/50 blur-[110px]" />
           <div className="pointer-events-none absolute left-[38%] top-[-120px] size-72 rounded-full border border-white/50 bg-white/20 blur-2xl" />
 
-          <div className="relative z-10 grid min-h-[650px] grid-cols-1 items-center gap-7 px-5 py-10 sm:min-h-[700px] sm:px-9 lg:grid-cols-[190px_minmax(0,1fr)_minmax(340px,0.95fr)] lg:gap-8 lg:px-10 lg:py-12">
+          <div className={`relative z-10 grid min-h-[650px] grid-cols-1 items-center gap-7 px-5 py-10 sm:min-h-[700px] sm:px-9 ${settings?.showBannerStrip === false ? 'lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.95fr)]' : 'lg:grid-cols-[190px_minmax(0,1fr)_minmax(340px,0.95fr)]'} lg:gap-8 lg:px-10 lg:py-12`}>
 
-            <div className="relative order-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:order-1 lg:flex lg:h-[540px] lg:flex-col lg:overflow-hidden lg:rounded-[24px]">
+            {settings?.showBannerStrip !== false && <div className="relative order-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:order-1 lg:flex lg:h-[540px] lg:flex-col lg:overflow-hidden lg:rounded-[24px]">
               <div className="pointer-events-none absolute inset-x-0 top-0 z-20 hidden h-10 bg-gradient-to-b from-[#f9eff1] to-transparent lg:block" />
               <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 hidden h-10 bg-gradient-to-t from-[#f6eaed] to-transparent lg:block" />
 
@@ -428,7 +460,7 @@ export default function HomeLanding() {
                   </div>
                 ))}
               </div>
-            </div>
+            </div>}
 
             <div className="relative z-20 order-1 flex flex-col items-start justify-center lg:order-2 lg:pl-3">
               <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/50 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a75e70] shadow-sm backdrop-blur-xl sm:text-xs">
@@ -454,7 +486,7 @@ export default function HomeLanding() {
 
               <div className="mt-9 flex items-center gap-3 text-xs font-medium tracking-wide text-[#9a858c]">
                 <span className="h-px w-9 bg-[#c89aa7]" />
-                MADE FOR EVERYDAY MOMENTS
+                {settings?.heroFooterText || 'MADE FOR EVERYDAY MOMENTS'}
               </div>
             </div>
 
@@ -472,8 +504,8 @@ export default function HomeLanding() {
                   public/assests/images/smilish-hero-couple.png
               */}
               <Image
-                src="/assests/images/smilish-hero-couple.png"
-                alt="Smilish fashion models"
+                src={settings?.heroMedia?.secure_url || '/assests/images/smilish-hero-couple.png'}
+                alt={settings?.heroMedia?.alt || 'Smilish fashion models'}
                 width={760}
                 height={1000}
                 priority
@@ -485,13 +517,17 @@ export default function HomeLanding() {
           </div>
 
           <div className="pointer-events-none absolute right-7 top-7 hidden rounded-2xl border border-white/70 bg-white/30 px-5 py-3 text-[10px] font-semibold tracking-[0.18em] text-[#9a6c79] shadow-lg backdrop-blur-xl sm:block">
-            STYLE WITHOUT LIMITS
+            {settings?.heroCornerText || 'STYLE WITHOUT LIMITS'}
           </div>
           <div className="pointer-events-none absolute bottom-6 right-8 hidden size-24 rounded-full border border-white/70 bg-white/20 backdrop-blur-xl lg:block" />
         </div>
       </section>
+      )}
+
+      {renderCustomSections('after-hero')}
 
       {/* SHOP BY CATEGORY */}
+      {settings?.showCategorySection !== false && (
       <section className="relative overflow-hidden bg-[#fbf4f0] py-12 sm:py-16 lg:py-20">
         <div className="pointer-events-none absolute -left-20 top-1/3 size-52 rounded-full bg-[#f1d9d5]/40 blur-3xl" />
         <div className="pointer-events-none absolute -right-20 bottom-10 size-64 rounded-full bg-[#edc9ce]/40 blur-3xl" />
@@ -499,7 +535,7 @@ export default function HomeLanding() {
         <div className="relative mx-auto max-w-[1440px] px-4 sm:px-7 lg:px-12">
           <div className="mb-9 sm:mb-12 lg:mb-14">
             <h2 className="font-serif text-4xl font-semibold leading-tight tracking-tight text-[#25221f] sm:text-5xl lg:text-6xl">
-              Shop by <span className="italic text-[#ad6377]">Category</span>
+              {settings?.categoryHeading || 'Shop by Category'}
               <span className="ml-2 inline-block text-3xl text-[#ad6377] sm:text-4xl">♡</span>
             </h2>
           </div>
@@ -545,10 +581,10 @@ export default function HomeLanding() {
               <div className="mb-6 flex items-center justify-between gap-4 sm:mb-8">
                 <div>
                   <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#ad6377] sm:text-xs">
-                    Explore more
+                    {settings?.categoryEyebrow || 'Explore more'}
                   </p>
                   <h3 className="font-serif text-2xl font-semibold text-[#292421] sm:text-3xl lg:text-4xl">
-                    Browse by Category
+                    {settings?.categorySubheading || 'Browse by Category'}
                   </h3>
                 </div>
 
@@ -611,13 +647,17 @@ export default function HomeLanding() {
               href={WEBSITE_SHOP}
               className="inline-flex items-center gap-3 rounded-full border border-[#c99da1] px-6 py-3 text-sm font-medium text-[#754452] transition duration-300 hover:bg-[#ad6377] hover:text-white"
             >
-              Explore All Categories <ArrowRight size={17} />
+              {settings?.categoryLinkLabel || 'Explore All Categories'} <ArrowRight size={17} />
             </Link>
           </div>
         </div>
       </section>
+      )}
+
+      {renderCustomSections('after-categories')}
 
       {/* FRESH FINDS - WHITE EDITORIAL LOOKBOOK */}
+      {settings?.showFreshFinds !== false && (
       <section className="relative isolate overflow-hidden bg-white py-16 text-[#20211f] sm:py-20 lg:py-28">
 
         {/* Botanical corner decorations */}
@@ -651,7 +691,7 @@ export default function HomeLanding() {
           {/* Centered heading */}
           <div className="mb-12 text-center sm:mb-16">
             <p className="mb-4 text-[10px] font-semibold uppercase tracking-[0.35em] text-[#ad6377] sm:text-xs">
-              Picked for you
+              {settings?.freshFindsEyebrow || 'Picked for you'}
             </p>
 
             <div className="flex items-center justify-center gap-3 sm:gap-6">
@@ -661,7 +701,7 @@ export default function HomeLanding() {
               </span>
 
               <h2 className="font-serif text-4xl font-medium tracking-tight text-[#17171b] sm:text-6xl lg:text-7xl">
-                Fresh <span className="italic text-[#ad6377]">Finds</span>
+                {settings?.freshFindsHeading || 'Fresh Finds'}
               </h2>
 
               <span className="flex items-center gap-1 text-[#ad6377]">
@@ -671,7 +711,7 @@ export default function HomeLanding() {
             </div>
 
             <p className="mt-5 text-xs tracking-wide text-[#81777b] sm:text-sm">
-              New favourites, waiting to become yours.
+              {settings?.freshFindsDescription || 'New favourites, waiting to become yours.'}
             </p>
           </div>
 
@@ -775,34 +815,28 @@ export default function HomeLanding() {
               href={WEBSITE_SHOP}
               className="group inline-flex items-center gap-3 rounded-full border border-[#ad6377]/60 px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-[#292421] transition duration-300 hover:border-[#ad6377] hover:bg-[#ad6377] hover:text-white"
             >
-              Explore all styles
+              {settings?.freshFindsLinkLabel || 'Explore all styles'}
               <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
         </div>
       </section>
+      )}
+
+      {renderCustomSections('after-fresh-finds')}
 
       {/* BRAND BENEFITS */}
+      {settings?.showBenefits !== false && (
       <section className="mx-auto grid max-w-[1440px] gap-5 px-4 py-12 sm:grid-cols-3 sm:px-7 sm:py-16 lg:px-12">
-        {[
-          {
-            title: 'Made to feel good',
-            text: 'Styles you will reach for, season after season.',
-            icon: Sparkles,
-          },
-          {
-            title: 'Easy, thoughtful shopping',
-            text: 'A smoother experience from first look to checkout.',
-            icon: BadgeCheck,
-          },
-          {
-            title: 'Save what you love',
-            text: 'Keep your wishlist close and come back anytime.',
-            icon: Heart,
-          },
-        ].map(({ title, text, icon: Icon }) => (
+        {(settings?.benefits?.length === 3 ? settings.benefits : [
+          { title: 'Made to feel good', text: 'Styles you will reach for, season after season.' },
+          { title: 'Easy, thoughtful shopping', text: 'A smoother experience from first look to checkout.' },
+          { title: 'Save what you love', text: 'Keep your wishlist close and come back anytime.' },
+        ]).map(({ title, text }, index) => {
+          const Icon = [Sparkles, BadgeCheck, Heart][index]
+          return (
           <div
-            key={title}
+            key={`${title}-${index}`}
             className="flex gap-4 rounded-2xl bg-[#f1eee8] p-5 sm:flex-col sm:p-6"
           >
             <Icon className="mt-0.5 shrink-0 text-[#a75e70]" size={21} />
@@ -811,11 +845,34 @@ export default function HomeLanding() {
               <p className="mt-1 text-sm leading-6 text-gray-600">{text}</p>
             </div>
           </div>
-        ))}
+          )
+        })}
       </section>
+      )}
+
+      {renderCustomSections('after-benefits')}
 
       {/* HERO BANNER ANIMATION */}
       <style jsx global>{`
+        @keyframes homepageMarquee {
+          from { transform: translateX(0); }
+          to { transform: translateX(-50%); }
+        }
+
+        .homepage-marquee-track {
+          animation: homepageMarquee var(--homepage-marquee-duration, 45s) linear infinite;
+        }
+
+        .homepage-marquee-track:hover {
+          animation-play-state: paused;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .homepage-marquee-track {
+            animation: none;
+          }
+        }
+
         @keyframes smilishBannerMove {
           0% {
             transform: translateY(0);
