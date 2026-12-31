@@ -11,6 +11,7 @@ import Select from '@/components/Application/Select';
 import ButtonLoading from '@/components/Application/ButtonLoading';
 import { showToast } from '@/lib/showToast';
 import axios from 'axios';
+import OrderDeliveryDates from '@/components/Application/Admin/OrderDeliveryDates'
 const breadcrumbData = [
   { href: ADMIN_DASHBOARD, label: 'Home' },
   { href: ADMIN_ORDER_SHOW, label: 'Orders' },
@@ -365,6 +366,7 @@ try {
                 </tbody>
               </table>
               </div>
+<OrderDeliveryDates order={orderData} />
 <hr/>
               <div className="bg-white dark:bg-gray-900 shadow rounded-xl p-6 border border-gray-200 dark:border-gray-700">
                 <h4 className="text-xl font-semibold mb-5 text-gray-900 dark:text-gray-100">Order Status</h4>

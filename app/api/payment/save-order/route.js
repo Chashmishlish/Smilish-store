@@ -126,6 +126,7 @@ if (validatedData.products.some((item) => {
 const orderProducts = validatedData.products.map((item) => {
   const variant = variantsById.get(item.variantId.toLowerCase())
   const price = getEffectiveVariantPrice(variant.product, variant)
+  const unitCost = variant.purchaseCost ?? variant.product.purchaseCost
   return {
     productId: variant.product._id,
     variantId: variant._id,
@@ -133,6 +134,7 @@ const orderProducts = validatedData.products.map((item) => {
     qty: item.qty,
     mrp: price.mrp,
     sellingPrice: price.sellingPrice,
+    unitCostSnapshot: unitCost !== null && unitCost !== undefined && Number.isFinite(Number(unitCost)) ? Number(unitCost) : null,
   }
 })
 const requestedByVariant = new Map()

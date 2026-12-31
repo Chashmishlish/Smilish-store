@@ -30,6 +30,8 @@ const productSchema = new mongoose.Schema({
         type: Number,
         required: true,
     },
+    purchaseCost: { type: Number, min: 0, default: null },
+    purchaseSupplier: { type: String, trim: true, default: '' },
     discountPercentage:{
         type: Number,
     },

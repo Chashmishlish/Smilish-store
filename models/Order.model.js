@@ -71,7 +71,8 @@ country: {
       name: { type: String, required: true },
       qty: { type: Number, required: true },
       mrp: { type: Number, required: true },
-      sellingPrice: { type: Number, required: true }
+      sellingPrice: { type: Number, required: true },
+      unitCostSnapshot: { type: Number, min: 0, default: null }
     }
   ],
 subTotal: {
@@ -102,11 +103,17 @@ totalAmount: {
   type: Number,
   required: true
 },
+amountPaid: { type: Number, min: 0, default: 0 },
+refundedAmount: { type: Number, min: 0, default: 0 },
+codAutoPaidOnDeliveryAt: { type: Date, default: null },
+paymentStatus: { type: String, enum: ['Unpaid', 'Partially Paid', 'Paid', 'Payment Failed', 'Pending Verification', 'Refunded', 'Partially Refunded'], default: 'Unpaid' },
 status: {
     type: String,
     enum: orderStatus,
     default: 'pending'
   },
+dispatchDate: { type: Date, default: null },
+deliveryDate: { type: Date, default: null },
 paymentMethod: {
   type: String,
   required: true
