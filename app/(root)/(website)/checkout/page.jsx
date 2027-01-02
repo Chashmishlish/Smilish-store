@@ -42,8 +42,6 @@ const Checkout = () => {
   const router = useRouter();
 const [existingOrder, setExistingOrder] = useState(null);
 
-  const [amount, setAmount] = useState(0); // example amount
-  const [orderId, setOrderId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState(""); // initial empty
 
@@ -259,7 +257,6 @@ const [existingOrder, setExistingOrder] = useState(null);
     altPhone: z.string().regex(/^(?:\+92|0)?[0-9]{10}$/, 'Invalid alternate phone number format').optional().or(z.literal('')),
     pincode: z.string().regex(/^[0-9]{5}$/, 'Postal code must be 5 digits').optional().or(z.literal('')),
     landmark: z.string().min(2, 'Landmark must be at least 2 characters').max(100).optional().or(z.literal('')),
-    userId: z.string().optional(),
     street: z.string().optional(),
     apartment: z.string().optional(),
     // deliveryTime: z.enum(["Morning", "Afternoon", "Evening"]).optional(),
@@ -288,9 +285,6 @@ const [existingOrder, setExistingOrder] = useState(null);
       // deliveryTime: '',
       // saveAddress: false,
       paymentMethod: 'COD',
-          userId: '', // initially empty
-
-      // userId: authStore?.auth?._id,
     }
   });
 
@@ -390,35 +384,10 @@ const [existingOrder, setExistingOrder] = useState(null);
     }
   }, [existingOrder])
 
-  useEffect(() => {
-    if (authStore) {
-      orderForm.setValue('userId', authStore?.auth?._id)
-    }
-  }, [authStore])
-
-  // get orderId
-  const getOrderId = async (amount) => {
-    try {
-      const { data: orderIdData } = await axios.post('/api/payment/get-order-id', { amount })
-      if (!orderIdData.success) {
-        throw new Error(orderIdData.message)
-      }
-      return { success: true, order_id: orderIdData.data }
-
-    } catch (error) {
-      return { success: false, message: error.response?.data?.message || error.message }
-    }
-  }
-
   const placeOrder = async (formData) => {
 
     setPlacingOrder(true);
     try {
-      const generateOrderId = await getOrderId(totalAmount);
-      if (!generateOrderId.success) {
-        throw new Error(generateOrderId.message);
-      }
-
       const products = verifiedCartData.map((cartItem) => (
         {
           productId: cartItem.productId,
@@ -429,11 +398,7 @@ const [existingOrder, setExistingOrder] = useState(null);
           sellingPrice: cartItem.sellingPrice,
         }
       ))
-      // // const order_id = generateOrderId.order_id;
-      // setConfirmationMessage(`Order placed successfully! Your Order ID is ${generateOrderId.order_id}`);
-      // ✅ Prepare full confirmation data
       const orderData = {
-        order_id: generateOrderId.order_id,
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
@@ -448,43 +413,12 @@ const [existingOrder, setExistingOrder] = useState(null);
         apartment: formData.apartment,
         landmark: formData.landmark,
         ordernote: formData.ordernote,
-        userId: authStore?.auth?._id,
         paymentMethod: 'COD',
-        amount: totalAmount,
-        user_id: authStore?.auth?._id, // 🔹 Important: backend expects user_id
 
-        products: products, // ✅ add this
-        // items: cartItems // optional if want to show purchased items
+        products,
       };
 
-
-
-      //   const products = verifiedCartData.map((cartItem) => (
-      //     {
-      //       productId: cartItem.productId,
-      //       variantId: cartItem.variantId,
-      //       name: cartItem.name,
-      //       qty: cartItem.qty,
-      //       mrp: cartItem.mrp,   // 👈 yahan add karo
-      //       sellingPrice: cartItem.sellingPrice,
-      //     }
-      // ))
-
-      // ✅ 3. Save order to backend
-      console.log("🚀 Data sending to backend:", {
-        order_id: generateOrderId.order_id,
-        ...orderData,
-        products,
-        subTotal: subTotal,
-        discount: discount,
-        couponDiscountAmount: couponDiscountAmount,
-        couponCode: couponCode || undefined,
-        code: couponCode || undefined,
-        totalAmount: totalAmount,
-      });
       const saveOrderResponse = await axios.post("/api/payment/save-order", {
-
-        order_id: generateOrderId.order_id,
         ...orderData,
         products,
         subTotal: subTotal,
@@ -499,14 +433,18 @@ const [existingOrder, setExistingOrder] = useState(null);
         throw new Error(saveOrderResponse.data.message || "Failed to save order");
       }
 
-      // ✅ 4. Show confirmation card data
-      setDeliveryCharges(saveOrderResponse.data.data.deliveryCharges)
-      setTotalAmount(saveOrderResponse.data.data.totalAmount)
+      const savedOrder = saveOrderResponse.data.data
+      setDeliveryCharges(savedOrder.deliveryCharges)
+      setTotalAmount(savedOrder.totalAmount)
       setConfirmationData({
         ...orderData,
-        amount: saveOrderResponse.data.data.totalAmount,
-        deliveryCharges: saveOrderResponse.data.data.deliveryCharges,
+        order_id: savedOrder.order_id,
+        amount: savedOrder.totalAmount,
+        deliveryCharges: savedOrder.deliveryCharges,
       });
+      if (saveOrderResponse.data.emailSent === false) {
+        showToast('info', 'Your order was placed, but the confirmation email could not be sent.')
+      }
 
       // 🎉 Trigger confetti
       confetti({
@@ -520,7 +458,7 @@ const [existingOrder, setExistingOrder] = useState(null);
 
         // Clear cart before redirect
         dispatch(clearCart());
-        router.push(WEBSITE_ORDER_DETAILS(`${generateOrderId.order_id}`));
+        router.push(WEBSITE_ORDER_DETAILS(savedOrder.order_id));
       }, 8000);
 
     } catch (error) {

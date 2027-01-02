@@ -1,4 +1,8 @@
 import mongoose from "mongoose";
+import './Media.model.js'
+import './Order.model.js'
+import './Product.model.js'
+import './user.model.js'
 
 const reviewSchema = new mongoose.Schema({
     product: {

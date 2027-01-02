@@ -2,7 +2,8 @@
 import { use, useEffect } from 'react'
 import { useState } from "react"; // ADD THIS
 import useFetch from '@/hooks/useFetch'
-import { ADMIN_DASHBOARD, ADMIN_MEDIA_SHOW } from '@/routes/AdminPanelRoutes'
+import { getApiErrorMessage } from '@/lib/apiRequest'
+import { ADMIN_DASHBOARD, ADMIN_MEDIA_EDIT, ADMIN_MEDIA_SHOW } from '@/routes/AdminPanelRoutes'
 import BreadCrumb from '@/components/Application/Admin/BreadCrumb'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, } from "@/components/ui/form";
@@ -18,15 +19,14 @@ import Image from 'next/image';
 import imgPlaceholdern from '@/public/assests/images/img-placeholder.webp'
 import axios from 'axios';
 
-const breadCrumbData = [
-    {href: ADMIN_DASHBOARD, label: 'Home'},
-    {href: ADMIN_MEDIA_SHOW, label: 'Media'},
-    { href: ADMIN_MEDIA_EDIT, label: 'Edit Media' },
-];
-
 const EditMedia = ({ params }) => {
     const { id } = use(params);
     const { data: mediaData } = useFetch(`/api/media/get/${id}`)
+    const breadCrumbData = [
+        { href: ADMIN_DASHBOARD, label: 'Home' },
+        { href: ADMIN_MEDIA_SHOW, label: 'Media' },
+        { href: ADMIN_MEDIA_EDIT(id), label: 'Edit Media' },
+    ]
 
     // Prevent error by checking before render
     // if (!mediaData) {
@@ -73,10 +73,10 @@ const EditMedia = ({ params }) => {
             }
             showToast('success', response.message)
         } catch (error) {
-            if (error.response?.status === 401 && error.response.data.message.includes("not verified")) {
+            if (error.response?.status === 401 && error.response?.data?.message?.includes("not verified")) {
                 showToast("info", error.response.data.message);
             } else {
-                showToast("error", getErrorMessage(error));
+                showToast("error", getApiErrorMessage(error));
             }
         } finally {
             setLoading(false);

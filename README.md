@@ -12,6 +12,41 @@ npm install
 
 Create a `.env.local` file with the required MongoDB, authentication, email, and Cloudinary configuration for the application.
 
+### Deploying to Vercel
+
+In Vercel, open **Project → Settings → Environment Variables** and add the values below for Production (and Preview if you use preview deployments). Use your canonical HTTPS domain in place of `https://your-store.vercel.app`.
+
+Required for the database, app authentication, Google login, and server-generated links:
+
+```env
+MONGODB_URI=
+SECRET_KEY=
+NEXTAUTH_SECRET=
+NEXTAUTH_URL=https://your-store.vercel.app
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+NEXT_PUBLIC_BASE_URL=https://your-store.vercel.app
+NEXT_PUBLIC_API_BASE_URL=https://your-store.vercel.app/api
+```
+
+Set `SECRET_KEY` and `NEXTAUTH_SECRET` to separate, strong random values. Do not put secret values in `NEXT_PUBLIC_*` variables, source files, or chat messages.
+
+For Google login, register this authorized redirect URI with the Google OAuth client:
+`https://your-store.vercel.app/api/auth/callback/google`.
+
+For Admin media uploads, also configure `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_API_KEY`, `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET`, and the server-only `CLOUDINARY_SECRET_KEY`. Account verification, login OTP, and order email need `NODEMAILER_HOST`, `NODEMAILER_PORT`, `NODEMAILER_EMAIL`, and `NODEMAILER_PASSWORD`. Newsletter welcome email separately needs `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `SITE_URL`.
+
+In MongoDB Atlas, allow the Vercel deployment's outbound network access using a supported static egress option or the appropriate Vercel network configuration. Avoid leaving the database open to every IP. After changing environment variables, redeploy so the new deployment picks them up.
+
+Run the local checks with:
+
+```bash
+npm test
+npm run lint
+```
+
+Run `npm run build` only after stopping the local dev server; both commands use Next.js build output under `.next`.
+
 ### Category metadata migration
 
 Before deploying the category visibility and ordering changes, preview the MongoDB backfill:

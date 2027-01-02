@@ -3,6 +3,7 @@ import { catchError, response } from "@/lib/helperFunction"
 import ProductModel from "@/models/Product.model";
 import { getPublicCategories, getPublicCategoryDescendantIds } from "@/lib/categoryVisibility";
 import { calculateProductPrice, getEffectiveVariantPrice } from "@/lib/productPricing";
+import { getProductPagination, normalizeProductSearch } from "@/lib/productSearch";
 
 export async function GET(request) {
     try {
@@ -16,7 +17,7 @@ export async function GET(request) {
         const minPrice = parseInt(searchParams.get('minPrice')) || 0;
         const maxPrice = parseInt(searchParams.get('maxPrice')) || 1000000;
         const categorySlug = searchParams.get('category');
-        const search = searchParams.get('q')
+        const search = normalizeProductSearch(searchParams.get('q'))
         const hasMinPrice = searchParams.has('minPrice');
         const hasMaxPrice = searchParams.has('maxPrice');
         const hasVariantFilter = Boolean(size || color || hasMinPrice || hasMaxPrice);
@@ -29,9 +30,10 @@ export async function GET(request) {
         // const skip = page * limit;
 
         // pagination
-        const limit = parseInt(searchParams.get('limit')) || 9;
-        let page = parseInt(searchParams.get('page')) || 0; // start from 0
-        if (page < 0) page = 0; // safeguard (kabhi negative na ho)
+        const { limit, page } = getProductPagination(
+            searchParams.get('page'),
+            searchParams.get('limit')
+        )
         const skip = page * limit;
 
 

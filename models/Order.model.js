@@ -1,6 +1,9 @@
 
 import { orderStatus } from "../lib/utils";
 import mongoose from "mongoose"
+import './Product.model.js'
+import './ProductVariant.model.js'
+import './user.model.js'
 
 const orderSchema = new mongoose.Schema({
   user: {

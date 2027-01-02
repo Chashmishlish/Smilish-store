@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import './Media.model.js'
+import './Product.model.js'
 
 const ProductVariantSchema = new mongoose.Schema({
     product: {

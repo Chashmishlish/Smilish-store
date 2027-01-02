@@ -14,16 +14,15 @@ import HomepageSettingsModel from '@/models/HomepageSettings.model'
 import { calculateDeliveryCharges } from '@/lib/shipping'
 import { notifyAdminsOfNewOrder, notifyCustomerOfNewOrder, notifyAdminsOfLowStock } from '@/lib/orderNotifications'
 import { isAuthenticated } from '@/lib/authentication'
+import { createPrivateOrderId } from '@/lib/orderTracking'
 import z from "zod";
 import mongoose from "mongoose";
-// import mongoose from "mongoose"; // ✅ added for ObjectId conversion
 
 
 export async function POST(request){
 try {
     await connectDB()
     const payload = await request.json();
-  // Debug: Trace coupon fields in payload
 
 // Product data schema
 const productSchema = z.object({
@@ -57,15 +56,12 @@ const orderSchema = zSchema
     landmark: z.string().min(2).max(100).optional().or(z.literal('')),
     street: z.string().optional(),
     apartment: z.string().optional(),
-    user_id: z.string().optional(),
     subTotal: z.number().nonnegative().optional(),
     discount: z.number().nonnegative().optional(),
     couponDiscountAmount: z.number().nonnegative().optional(),
     couponCode: z.string().optional(),
-    // Fallback support if client sends `code` instead of `couponCode`
     code: z.string().optional(),
     totalAmount: z.number().nonnegative().optional(),
-    order_id: z.string(),   // 🔥 yeh bhi add karo
     products: z.array(productSchema).min(1).max(100),
   });
 
@@ -178,6 +174,7 @@ const deliveryCharges = calculateDeliveryCharges(
 )
 const discount = 0
 const totalAmount = roundMoney(Math.max(0, subTotal - couponDiscountAmount + deliveryCharges))
+const orderId = createPrivateOrderId()
 
 // Reserve tracked stock atomically so simultaneous checkouts cannot oversell.
 const reservedStock = []
@@ -202,8 +199,6 @@ for (const [variantId, quantity] of requestedByVariant) {
 let newOrder
 try {
 newOrder = await OrderModel.create({
-  // user: validatedData.user_id,
-  // user: validatedData.user_id ? new mongoose.Types.ObjectId(validatedData.user_id) : null,
     user: auth.isAuth ? new mongoose.Types.ObjectId(auth.userId) : undefined,
   firstName: validatedData.firstName,
   lastName: validatedData.lastName,
@@ -226,7 +221,7 @@ newOrder = await OrderModel.create({
   couponDiscountAmount,
   couponCode,
   totalAmount,
-  order_id: validatedData.order_id,
+  order_id: orderId,
   paymentMethod: validatedData.paymentMethod,
   status: 'pending',
 });
@@ -262,24 +257,41 @@ newOrder = await OrderModel.create({
  // Send order confirmation email
     try {
       const mailData = {
-        order_id: validatedData.order_id,
-        orderDetailsUrl: `${process.env.NEXT_PUBLIC_BASE_URL}/order-details/${validatedData.order_id}`,
+        order_id: orderId,
+        orderDetailsUrl: `${process.env.NEXT_PUBLIC_BASE_URL}/order-details/${orderId}`,
       };
 
-      await sendMail(
+      const emailResult = await sendMail(
         "Order placed successfully.",
         validatedData.email,
         orderNotification(mailData)
       );
-    } catch (error) {
-      return catchError(error);
+      if (!emailResult?.success) {
+        console.error('Order confirmation email was not sent.')
+      }
+      return NextResponse.json(
+        {
+          success: true,
+          message: emailResult?.success
+            ? 'Order saved successfully.'
+            : 'Order saved, but the confirmation email could not be sent.',
+          emailSent: emailResult?.success === true,
+          data: newOrder,
+        },
+        { status: 200 }
+      )
+    } catch (emailError) {
+      console.error('Order confirmation email failed:', emailError?.name || 'UnknownError')
+      return NextResponse.json(
+        {
+          success: true,
+          message: 'Order saved, but the confirmation email could not be sent.',
+          emailSent: false,
+          data: newOrder,
+        },
+        { status: 200 }
+      )
     }
-
-    // FINAL RESPONSE (important!)
-    return NextResponse.json(
-      { success: true, message: "Order saved successfully", data: newOrder },
-      { status: 200 }
-    );
   } catch (error) {
     return catchError(error);
   }

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import './Media.model.js'
 
 const categorySchema = new mongoose.Schema({
     name:{

@@ -15,7 +15,6 @@ export async function POST(request) {
     await connectDB();
 
     const payload = await request.json();
-    console.log("Received payload:", payload);
 
     
     // payload could be { email, otp: "123456" }
@@ -32,11 +31,8 @@ export async function POST(request) {
       }
     }
 
-    console.log("Normalized payload:", normalized);
-
     const parsed = verifySchema.safeParse(normalized);
     if (!parsed.success) {
-      console.log("Validation failed:", parsed.error.issues);
       return NextResponse.json(
         {
           success: false,
@@ -60,8 +56,6 @@ export async function POST(request) {
       otp: String(otp),
       createdAt: { $gte: tenMinutesAgo },
     });
-
-    console.log("Found OTP doc:", !!otpDoc);
 
     if (!otpDoc) {
       return NextResponse.json({ success: false, status: 404, message: "Invalid or expired OTP" }, { status: 404 });
@@ -115,7 +109,7 @@ export async function POST(request) {
     });
 
   } catch (err) {
-    console.error("verify-otp error:", err);
+    console.error("Password reset OTP verification failed:", err?.name || "UnknownError");
     return NextResponse.json({ success: false, status: 500, message: "Something went wrong. Please try again." }, { status: 500 });
   }
 }

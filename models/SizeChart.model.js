@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import './Media.model.js'
 
 const sizeChartSchema = new mongoose.Schema({
     name: {

@@ -44,18 +44,14 @@
 // }
 
 
-import { connectDB } from "@/lib/databaseConnection";
 import { catchError, response } from "@/lib/helperFunction";
+import { createPrivateOrderId } from "@/lib/orderTracking";
 import { zSchema } from "@/lib/zodSchema";
 
 export async function POST(request){
     try {
 
-       console.log("Request received at backend"); // ✅ check request aa rahi hai ya nahi
-
-        await connectDB()
         const payload = await request.json()
-        console.log("Payload:", payload); // ✅ dekho amount aa raha hai ya nahi
 
         const schema = zSchema.pick({
             amount: true,
@@ -66,10 +62,8 @@ export async function POST(request){
             return response(false, 400, 'Invalid or missing fields', validate.error)
         }
 
-        const {amount} = validate.data
+        const order_id = createPrivateOrderId()
 
-         // ✅ COD ke liye simple order ID generate karna
-        const order_id = "COD-" + Date.now();
         return response(true, 200, "Order ID generated", order_id);
 
 

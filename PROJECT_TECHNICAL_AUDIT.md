@@ -512,7 +512,7 @@ External services evidenced in source: MongoDB, Cloudinary, Google OAuth/NextAut
 - `npm run build`: `next build`
 - `npm start`: `next start`
 - `npm run lint`: `eslint`
-- No `test` script is declared. Existing Node tests are `tests/productTypes.test.mjs` and `tests/databaseConnection.test.mjs`.
+- `npm test`: `node --test`; Node tests live in `tests/`.
 - Next Image remote host is limited to HTTPS `res.cloudinary.com`.
 - `NEXT_PUBLIC_*` settings are bundled for client use where referenced; secret DB, JWT, SMTP, Google, and Cloudinary signing values must remain server-side.
 - No `vercel.json` or deployment workflow was found in the root inventory. The project is a standard Next.js app and may be deployed to a compatible host, but no deployment has been verified here.
@@ -542,30 +542,31 @@ External services evidenced in source: MongoDB, Cloudinary, Google OAuth/NextAut
 
 Findings below are from source inspection, not an attempted exploit or live database test.
 
-### Confirmed code-level issues
+### Confirmed code-level issues and current status
 
-1. **Unauthenticated fake-data writer:** `app/api/faker/product/route.js` exports public `POST` and inserts five products per category plus 20 variants per product. It has no role guard and can write large amounts of data if invoked. It was not invoked. The empty-category branch also references `res.status(...)`, although `res` is not defined in this Next route handler.
-2. **Public order lookup returns personal details:** `app/api/orders/get/[orderid]/route.js` has no authentication/ownership check and returns a populated order containing contact/shipping fields. The order ID is used as the lookup key. Treat this as a privacy/access-control risk requiring explicit product decision.
-3. **Credential/OTP logging:** `app/api/auth/login/route.js` logs the incoming payload, entered password, stored password hash, and generated OTP; `verify-otp` logs payload/normalized OTP. These values should not be written to production logs.
-4. **Media edit page has unresolved identifiers:** `app/(root)/(admin)/admin/media/edit/[id]/page.jsx` uses `ADMIN_MEDIA_EDIT` without importing it and calls `getErrorMessage` in its catch path without defining/importing it. Breadcrumb rendering and error handling can fail.
-5. **Missing-order null dereference:** `app/api/orders/get/[orderid]/route.js` logs `orderData.ordernote` before checking whether `orderData` is null, so a not-found order can throw before the intended 404 branch.
-6. **Credentials provider password selection mismatch:** NextAuth Credentials provider reads a User without explicitly selecting the schema’s `select: false` password field, unlike the custom login route.
-7. **Cart page stale handler:** `app/(root)/(website)/cart/page.jsx` defines an unused `handleQty` that dispatches `updateQty`, which is not imported/exported by the active cart reducer. Current buttons use the valid increase/decrease actions; invoking the stale helper would fail.
-8. **Separate DB abstraction:** `lib/mongodb.js` exists beside the Mongoose connection helper but is not imported by app source. It creates a separate MongoClient promise and has no explicit timeout in its options. Avoid adding route usage without deciding on one shared connection strategy.
-9. **Legacy code/assets:** `MainSlider.jsx`, `FeaturedProduct.jsx`, and `Testimonial.jsx` have no active page imports found. `Slider2.png`–`Slider4.png`, `advertising-banner.png`, and `google-icon.png` have no active use found. These are likely dead/legacy, not automatically safe to delete.
-10. **Commented/duplicated code:** Large old implementation blocks remain in files such as storefront Cart, Product details, cart reducer, profile/orders pages, and `app/layout.jsx`. This complicates maintenance and code search.
+1. **Fake-data writer:** `app/api/faker/product/route.js` is now Admin-only in development and returns 404 in production. Its empty-category case uses the route response helper.
+2. **Guest order privacy:** new orders receive server-generated UUID-based `COD-...` bearer links. Public order lookup only accepts these private links; legacy timestamp IDs require the verified owner or an Admin. Public responses are no-store and omit internal cost/payment fields. Existing guest orders can be claimed through `claimGuestOrders` after the customer verifies the account email; old public timestamp links no longer reveal order data.
+3. **Sensitive logging:** the active login route did not contain the credential/hash/OTP logging described by an earlier draft of this audit. Checkout payload logging and reset-password OTP payload/validation logging have been removed.
+4. **Media edit page:** the breadcrumb now calls the imported `ADMIN_MEDIA_EDIT(id)` route helper, and submit errors use the shared `getApiErrorMessage`.
+5. **NextAuth credentials path:** the unused Credentials provider was removed. The active email/password flow continues through the custom OTP endpoints; Google remains the NextAuth provider.
+6. **Shop input bounds:** search text is length-limited and escaped as a literal Mongo regex; page size is capped at 50.
+7. **Order completion/email:** order IDs are generated server-side. If the order saves but confirmation email delivery fails, the API reports that separately and the checkout does not treat the saved order as failed.
+8. **Production DB diagnostic:** `/api/test` is available only outside production and maps database failures through the shared error handler.
+9. **Separate DB abstraction:** `lib/mongodb.js` exists beside the Mongoose connection helper but is not imported by app source. It has no explicit server-selection timeout; avoid adding route usage without choosing one shared connection strategy.
+10. **Legacy code/assets:** `MainSlider.jsx`, `FeaturedProduct.jsx`, and `Testimonial.jsx` have no active page imports found. `Slider2.png`–`Slider4.png`, `advertising-banner.png`, and `google-icon.png` have no active use found. These are likely dead/legacy, not automatically safe to delete.
+11. **Commented/duplicated code:** old implementation blocks remain in several storefront and layout files; cleanup is deferred because it is not required for the fixes above.
+12. **Mongoose populate registration:** route bundles that populate `Media` and other referenced schemas now import those models through their owning model dependencies. This fixes local `Schema hasn't been registered for model "Media"` failures in category navigation, storefront, and homepage APIs.
 
 ### Potential risks / behavior to verify before changing
 
-- `GET /api/orders/get/[orderid]` uses predictable-looking `COD-<timestamp>` IDs from the active order-ID handler; combined with public lookup this increases enumeration risk. No order was queried.
-- `/api/payment/save-order` is public and accepts optional client-supplied `user_id`; it recalculates product prices/totals but uses that ID to associate the order. Prefer deriving identity from a verified token when associating signed-in customers.
-- `/api/shop` builds a Mongo regex from user query text and accepts parsed `limit` without a visible maximum cap. Unbounded query inputs may permit expensive searches/large responses.
+- New order tracking IDs are UUID-based bearer links; protect them like private order access. Legacy timestamp IDs are not publicly accessible and require the verified owner or an Admin.
+- `/api/payment/save-order` remains public for guest checkout; signed-in customer association is derived from the verified app cookie, not a client-supplied user ID. Pricing, availability, coupon, and shipping totals are recalculated server-side.
+- COD is the only supported payment method. No online payment gateway or shipping carrier integration is configured in source.
 - **Resolved in the 2026-12-29 implementation update:** product detail gallery falls back to product media when the selected variant has no assigned image.
 - Product detail and order pages contain server-side error fallback behavior; product page maps request failures to a generic “Data not found” UI, which can obscure operational failures.
 - Some URLs concatenate `NEXT_PUBLIC_API_BASE_URL` directly (`order-details`/invoice) while product details construct a host fallback. Their behavior depends on deployment variable configuration, which was not tested.
 - Newsletter welcome email can be unconfigured separately from database persistence; the API explicitly returns a saved-subscription response with `emailSent: false`.
 - Category/product/variant/media soft deletion and Mongoose unique indexes need live index/data review before migrations or destructive operations; no live data state was inspected.
-- `app/api/payment/get-order-id` connects to MongoDB even though its current COD implementation generates a timestamp ID. This is unnecessary connection work in the current code path.
 
 ## 15. Feature implementation guide
 
@@ -800,8 +801,13 @@ The following implementation work was completed after the source inventory above
 
 ## Verification summary
 
-- `node --test tests/*.test.mjs`: 8 tests passed, including delivery-policy, product-type/category, and database-connection cases.
-- `@babel/parser` successfully parsed the nine changed JavaScript/JSX files. Changed-file `git diff --check` completed without whitespace errors.
-- ESLint reported no errors in the checked files, but skipped three JSX targets: the configured CLI reported “File ignored because no matching configuration was supplied.”
-- A full production build is not verified. A prior build attempt ended with Node.js heap out-of-memory; at the latest check, available physical memory was approximately 600 MB, so the build was not rerun.
-- No live MongoDB/Atlas, Cloudinary upload, email delivery, or deployed storefront behavior was exercised. The prior audit’s source-only and live-service caveats remain applicable.
+- This dated 2026-12-29 verification describes the earlier implementation snapshot; see the production-readiness update below for current checks.
+
+## 19. Production-readiness update (2027-01-02)
+
+- Automated tests cover private order IDs, bounded/escaped product search input, and Mongoose model registration for populate references.
+- `npm test`: 12 tests passed. `npm run lint`: passed.
+- Local smoke checks: database diagnostic and NextAuth session returned HTTP 200; fake-data writer rejected an unauthenticated POST with HTTP 403; legacy public order lookup returned HTTP 404; private order-ID generation returned a UUID-based value.
+- After registering referenced models in their dependency graphs, category navigation, category storefront, homepage settings, homepage data, and shop APIs all returned HTTP 200 locally.
+- Local database connectivity and application APIs are verified. Vercel environment variables, Atlas network access, and third-party email/Cloudinary delivery still require deployment-side verification.
+- `npm run build`: passed after stopping the port-3000 dev server; all 164 static pages generated successfully.

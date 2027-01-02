@@ -9,18 +9,28 @@ import ProductModel from "@/models/Product.model";
 import ProductVariantModel from "@/models/ProductVariant.model";
 import { connectDB } from "@/lib/databaseConnection";
 import MediaModel from "@/models/Media.model";
+import { isAuthenticated } from "@/lib/authentication";
+
 function getRandomItems(array, count = 1) {
    const shuffled = [...array].sort(() => 0.5 - Math.random());
    return shuffled.slice(0, count);
 }
-export async function POST(req) {
+export async function POST() {
+   if (process.env.NODE_ENV === "production") {
+       return response(false, 404, "Not found.");
+   }
 
-   await connectDB();
+   const auth = await isAuthenticated("admin");
+   if (!auth.isAuth) {
+       return response(false, 403, "Admin access required.");
+   }
+
    try {
+       await connectDB();
        // Fetch all categories
        const categories = await CategoryModel.find();
        if (categories.length === 0) {
-           return res.status(400).json({ message: "No categories found!" });
+           return response(false, 404, "No categories found.");
        }
 
        const mediaList = await MediaModel.find();

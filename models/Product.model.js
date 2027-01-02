@@ -1,4 +1,7 @@
 import mongoose from "mongoose";
+import './Category.model.js'
+import './Media.model.js'
+import './SizeChart.model.js'
 
 const productSchema = new mongoose.Schema({
     name:{

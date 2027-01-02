@@ -1,4 +1,7 @@
 import mongoose from 'mongoose'
+import './Category.model.js'
+import './Media.model.js'
+import './Product.model.js'
 
 const homepageSettingsSchema = new mongoose.Schema({
     key: {
